@@ -65,7 +65,8 @@ Real drift_of(Real pivot)
     {
         value /= pivot;
     }
-    return drift.measure(scale);
+    drift.observe(scale);
+    return drift.norm();
 }
 
 TEST(DriftTest, Exact)
@@ -95,7 +96,7 @@ Real strain_of(Real last)
             value /= kDiagonal * (1.0 + kError);
         }
         trial.at(kSize - 1, 0) = 0.0;
-        drift.measure(scale);
+        drift.observe(scale);
     }
     return drift.strain(Symmetric(a), scale, kScale * kScale * kDiagonal);
 }

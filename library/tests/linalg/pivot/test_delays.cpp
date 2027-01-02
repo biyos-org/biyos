@@ -2,6 +2,7 @@
 #include "elimination/elimination.hpp"
 #include "entries.hpp"
 #include "harness.hpp"
+#include "linalg/dense/tile.hpp"
 #include "linalg/front/window.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/pivot/threshold.hpp"
@@ -20,8 +21,10 @@ using biyos::Index;
 using biyos::Real;
 using biyos::linalg::Block;
 using biyos::linalg::Elimination;
+using biyos::linalg::Front;
 using biyos::linalg::Pivoting;
 using biyos::linalg::Threshold;
+using biyos::linalg::tile_of;
 using biyos::linalg::Window;
 using biyos::test::badly_scaled;
 using biyos::test::Entry;
@@ -100,6 +103,16 @@ Block rest_of(const Block &front, Index count)
 class DelayTest : public Harness<Threshold>
 {
   protected:
+    std::vector<Index> order_of(Block front, Index summed, Index delayed)
+    {
+        brick_.prepare(front.rows());
+        const Front given{.values = tile_of(front), .summed = summed, .delayed = delayed};
+        const Elimination elimination =
+            brick_.eliminate(kernel_, given, {}, limits(0.01, kSmall * kSmall));
+        EXPECT_EQ(elimination.count, summed);
+        return {elimination.permutation.begin(), elimination.permutation.end()};
+    }
+
     void expect_refused(const Block &front, Index count, Index summed, const Settings &settings)
     {
         Block rest = rest_of(front, count);
@@ -117,6 +130,86 @@ TEST_F(DelayTest, Waiting)
     EXPECT_EQ(elimination.permutation[0], 1);
     EXPECT_EQ(elimination.permutation[1], 0);
     EXPECT_EQ(elimination.permutation[2], 2);
+}
+
+TEST_F(DelayTest, Ahead)
+{
+    const Block front =
+        front_of(4,
+                 {{0, 0, 1.0}, {1, 1, 1.0}, {2, 2, 1e-12}, {2, 0, 1.0}, {2, 1, 1.0}, {3, 3, 1.0}});
+    EXPECT_EQ(order_of(front, 4, 0), (std::vector<Index>{0, 1, 2, 3}));
+    EXPECT_EQ(order_of(front, 4, 2), (std::vector<Index>{3, 0, 2, 1}));
+}
+
+TEST_F(DelayTest, Best)
+{
+    const Block front = front_of(4,
+                                 {{0, 0, 1.0},
+                                  {1, 1, 1.0},
+                                  {2, 2, 1e-12},
+                                  {3, 3, 1e-12},
+                                  {2, 0, 0.5},
+                                  {3, 0, 1.0},
+                                  {2, 1, 1.0},
+                                  {3, 1, 1.0}});
+    EXPECT_EQ(order_of(front, 4, 2), (std::vector<Index>{0, 3, 1, 2}));
+}
+
+TEST_F(DelayTest, Renewed)
+{
+    const Block front = front_of(5,
+                                 {{0, 0, 1.0},
+                                  {1, 1, 1.0},
+                                  {2, 2, 1e-12},
+                                  {3, 3, 1e-12},
+                                  {2, 0, 1.0},
+                                  {3, 0, 0.7},
+                                  {4, 0, 1.0},
+                                  {3, 1, 0.72},
+                                  {4, 2, -0.99}});
+    EXPECT_EQ(order_of(front, 4, 2), (std::vector<Index>{0, 3, 1, 2}));
+}
+
+TEST_F(DelayTest, Lapsed)
+{
+    const Block front = front_of(4, {{0, 0, 4.0}, {1, 0, 0.5}, {3, 0, -1.0}, {3, 2, -2.0}});
+    EXPECT_EQ(order_of(front, 4, 3), (std::vector<Index>{0, 1, 3, 2}));
+}
+
+TEST_F(DelayTest, Turned)
+{
+    const Block front = front_of(4, {{1, 0, -1e-4}, {3, 1, -2.0}, {3, 2, -4.0}, {3, 3, 4.0}});
+    EXPECT_EQ(order_of(front, 4, 0), (std::vector<Index>{2, 3, 0, 1}));
+}
+
+TEST_F(DelayTest, Reread)
+{
+    const Block front = front_of(4, {{1, 0, 1.0}, {2, 0, 0.01}, {3, 1, 0.01}});
+    EXPECT_EQ(order_of(front, 4, 2), (std::vector<Index>{0, 1, 2, 3}));
+}
+
+TEST_F(DelayTest, Floor)
+{
+    Block front = front_of(4,
+                           {{0, 0, 1.03},
+                            {1, 0, 1.4},
+                            {2, 0, 1.0},
+                            {3, 0, 106.0},
+                            {1, 1, 2.0},
+                            {3, 1, 150.0},
+                            {2, 2, 1.0}});
+    const Elimination elimination = eliminated(front, 3, limits(0.01, 0.1));
+    ASSERT_EQ(elimination.count, 3);
+    EXPECT_EQ(elimination.counts.pairs, 0);
+    EXPECT_EQ(elimination.permutation[1], 2);
+}
+
+TEST_F(DelayTest, Once)
+{
+    const Block front = front_of(
+        6,
+        {{1, 1, -0.01}, {2, 0, -1e-5}, {4, 2, 0.01}, {4, 3, -4.0}, {5, 0, -1e-4}, {5, 1, -0.01}});
+    EXPECT_EQ(order_of(front, 5, 3), (std::vector<Index>{1, 3, 4, 0, 2}));
 }
 
 TEST_F(DelayTest, Falling)

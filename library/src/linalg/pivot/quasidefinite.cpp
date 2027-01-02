@@ -10,7 +10,6 @@
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/vector/norm.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <span>
@@ -24,16 +23,6 @@ namespace
 bool lifted(Real d, Real sign, Real delta) noexcept
 {
     return std::signbit(d) != std::signbit(sign) || std::abs(d) < delta;
-}
-
-void open(Window &window, Index summed)
-{
-    window.flush();
-    const Index last = (std::min)(summed, window.end() + Window::kPending);
-    for (Index c = window.end(); c < last; ++c)
-    {
-        window.bring(c);
-    }
 }
 
 }
@@ -50,11 +39,10 @@ std::unique_ptr<Pivoting> Quasidefinite::fresh() const
 
 void Quasidefinite::prepare(Index largest)
 {
-    permutation_.assign(to_size(largest), 0);
+    room_.prepare(largest);
     main_.assign(to_size(largest), 0.0);
     below_.assign(to_size(largest), 0.0);
     sizes_.assign(to_size(largest), 1);
-    panel_.assign(Window::room_of(largest), 0.0);
 }
 
 Elimination Quasidefinite::do_eliminate(Kernel &kernel,
@@ -75,14 +63,13 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
                     "quasidefinite pivoting",
                     "needs the expected signs");
     }
-    const std::span<Index> permutation = std::span(permutation_).first(to_size(front.summed));
-    Window window(kernel, a, permutation, panel_);
+    Window window(kernel, a, front.summed, room_);
     Counts counts{};
     for (Index k = 0; k < front.summed; ++k)
     {
         if (k == window.end())
         {
-            open(window, front.summed);
+            window.open(Window::kPending);
         }
         const Real d = a.at(k, k);
         if (!std::isfinite(d))
@@ -101,7 +88,7 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
         ++(std::signbit(pivot) ? counts.negative : counts.positive);
         counts.perturbed += perturbed ? 1 : 0;
     }
-    window.flush();
+    window.close();
     counts.nonfinite = nonfinite_of(a, window.first(), front.summed);
     return result(front.summed, window.first(), counts);
 }
@@ -120,7 +107,7 @@ Elimination Quasidefinite::result(Index summed, Index count, const Counts &count
 {
     return {
         .count = count,
-        .permutation = std::span<const Index>(permutation_).first(to_size(summed)),
+        .permutation = std::span<const Index>(room_.permutation).first(to_size(summed)),
         .d =
             {
                 .main = std::span<const Real>(main_).first(to_size(count)),

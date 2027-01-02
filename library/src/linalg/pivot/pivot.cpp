@@ -38,6 +38,11 @@ void check_front(const Front &front, Signs signs)
         const std::string range = "[0, " + text_of(columns) + "]";
         refuse("summed columns are " + text_of(front.summed) + ", outside " + range);
     }
+    if (front.delayed < 0 || front.delayed > front.summed)
+    {
+        const std::string range = "[0, " + text_of(front.summed) + "]";
+        refuse("delayed columns are " + text_of(front.delayed) + ", outside " + range);
+    }
     if (!signs.empty() && signs.size() != to_size(front.summed))
     {
         refuse("signs are " + text_of(signs.size()) + ", not " + text_of(front.summed));

@@ -80,31 +80,31 @@ TEST(LadderTest, First)
 TEST(LadderTest, Next)
 {
     Ladder ladder = prepared();
-    EXPECT_EQ(ladder.next(kFirst, 0.99 * kReach, kCeiling), kSecond);
-    EXPECT_EQ(ladder.next(kFirst, 1.01 * kReach, kCeiling), std::nullopt);
-    EXPECT_EQ(ladder.next(kFirst, std::nullopt, kCeiling), kSecond);
-    EXPECT_EQ(ladder.next(kSecond, Ladder::kLimit, kCeiling), std::nullopt);
+    EXPECT_EQ(ladder.advance(kFirst, 0.99 * kReach, kCeiling), kSecond);
+    EXPECT_EQ(ladder.advance(kFirst, 1.01 * kReach, kCeiling), std::nullopt);
+    EXPECT_EQ(ladder.advance(kFirst, std::nullopt, kCeiling), kSecond);
+    EXPECT_EQ(ladder.advance(kSecond, Ladder::kLimit, kCeiling), std::nullopt);
     const Real nan = std::numeric_limits<Real>::quiet_NaN();
-    EXPECT_EQ(ladder.next(kFirst, nan, kCeiling), std::nullopt);
+    EXPECT_EQ(ladder.advance(kFirst, nan, kCeiling), std::nullopt);
 }
 
 TEST(LadderTest, Fall)
 {
     Ladder ladder = prepared();
-    ladder.next(kFirst, 1.0, kCeiling);
-    ladder.next(kSecond, 0.5, kCeiling);
-    EXPECT_EQ(ladder.next(kFirst, 1.0, kCeiling), std::nullopt);
-    EXPECT_EQ(ladder.next(kFirst, 1.9 * Ladder::kLimit, kCeiling), kSecond);
+    ladder.advance(kFirst, 1.0, kCeiling);
+    ladder.advance(kSecond, 0.5, kCeiling);
+    EXPECT_EQ(ladder.advance(kFirst, 1.0, kCeiling), std::nullopt);
+    EXPECT_EQ(ladder.advance(kFirst, 1.9 * Ladder::kLimit, kCeiling), kSecond);
     ladder.climbed(kPlanned, true);
-    EXPECT_EQ(ladder.next(kFirst, 1.0, kCeiling), kSecond);
+    EXPECT_EQ(ladder.advance(kFirst, 1.0, kCeiling), kSecond);
 }
 
 TEST(LadderTest, Blind)
 {
     Ladder ladder = prepared();
-    ladder.next(kFirst, std::nullopt, kCeiling);
-    ladder.next(kSecond, 1.0, kCeiling);
-    EXPECT_EQ(ladder.next(kFirst, 0.99 * kReach, kCeiling), kSecond);
+    ladder.advance(kFirst, std::nullopt, kCeiling);
+    ladder.advance(kSecond, 1.0, kCeiling);
+    EXPECT_EQ(ladder.advance(kFirst, 0.99 * kReach, kCeiling), kSecond);
 }
 
 TEST(LadderTest, Corrections)
@@ -350,6 +350,17 @@ TEST(LadderTest, Served)
             ladder.serve(sides, passes * sides * kSide);
         }
         EXPECT_EQ(ladder.dear(), passes == 1);
+    }
+}
+
+TEST(LadderTest, Lost)
+{
+    Ladder ladder = prepared();
+    for (const Offset tries : {1, 2, 3})
+    {
+        ladder.climbed(kPlanned, false);
+        const Offset price = ladder.price();
+        EXPECT_EQ(factors(ladder, 2 * kPlanned), tries * price / kPlanned + 1);
     }
 }
 

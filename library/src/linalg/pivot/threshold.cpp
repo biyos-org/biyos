@@ -6,6 +6,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/front/refusals.hpp"
 #include "linalg/front/step.hpp"
 #include "linalg/front/turns.hpp"
 #include "linalg/front/window.hpp"
@@ -52,6 +53,8 @@ struct Choice
     Real growth = 0.0;
 };
 
+constexpr Choice kNothing{.pivot = Pivot::None, .column = kNone, .partner = kNone};
+
 struct Pair
 {
     Real first;
@@ -66,7 +69,8 @@ struct Test
     std::span<const Real> floors;
     std::span<const Index> permutation;
 
-    Real floor(Index c) const noexcept { return floors[to_size(permutation[to_size(c)])]; }
+    Real floor_of(Index column) const noexcept { return floors[to_size(column)]; }
+    Real floor(Index c) const noexcept { return floor_of(permutation[to_size(c)]); }
 };
 
 Real entry(Tile<const Real> a, Index i, Index j) noexcept
@@ -122,7 +126,7 @@ bool dominated(Real a, Real d, Real b) noexcept
 
 bool limited(Real largest, Real pivot, Real u) noexcept
 {
-    return u * largest < pivot && std::isfinite(largest / pivot);
+    return u * largest < pivot && std::isfinite(pivot) && std::isfinite(largest / pivot);
 }
 
 Grade grade_of(Real largest, Real pivot, const Test &test) noexcept
@@ -192,47 +196,151 @@ Choice better(const Choice &a, const Choice &b) noexcept
     return b.growth < a.growth ? b : a;
 }
 
-Choice tried(Window &window, Tile<const Real> a, Index c, const Test &test)
+struct Search
 {
-    const Index k = window.first();
-    const Choice none{.pivot = Pivot::None, .column = c, .partner = kNone};
+    Window &window;
+    Turns &turns;
+    Refusals &refusals;
+    Tile<const Real> a;
+    Test test;
+};
+
+Index witness_of(Tile<const Real> a, Index k, Index c) noexcept
+{
     const Real largest = largest_between(a, c, k, a.rows());
-    const Real top = larger(largest, std::abs(a.at(c, c)));
-    if (!std::isfinite(top))
+    for (Index m = k; m < a.rows(); ++m)
     {
-        return none;
+        if (m != c && !(std::abs(entry(a, c, m)) < largest))
+        {
+            return m;
+        }
     }
-    if (top <= test.floor(c))
+    return c;
+}
+
+Refusal refusal_at(const Search &search, Index c, Index turn)
+{
+    const Index witness = witness_of(search.a, search.window.first(), c);
+    return {.column = search.window.column_at(c),
+            .witness = search.window.column_at(witness),
+            .diagonal = search.a.at(c, c),
+            .entry = entry(search.a, c, witness),
+            .turn = turn,
+            .stands = true};
+}
+
+Choice tried(const Search &search, Index column)
+{
+    Window &window = search.window;
+    const Index k = window.first();
+    const Index c = window.bring(window.place_of(column));
+    const Real largest = largest_between(search.a, c, k, search.a.rows());
+    const Real top = larger(largest, std::abs(search.a.at(c, c)));
+    if (top <= search.test.floor(c))
     {
         return {.pivot = Pivot::Zero, .column = c, .partner = kNone, .grade = Grade::Strict};
     }
-    const Choice one = single(a, c, largest, test);
+    const Choice one = single(search.a, c, largest, search.test);
     if (one.grade == Grade::Strict)
     {
         return one;
     }
-    const Index r = partner_of(a, k, c, test.permutation);
-    return r == kNone ? one : better(one, paired(a, k, c, window.bring(r), test));
+    const Index r = partner_of(search.a, k, c, search.test.permutation);
+    return r == kNone ? one : better(one, paired(search.a, k, c, window.bring(r), search.test));
 }
 
-Choice chosen(Window &window, Turns &turns, Tile<const Real> a, const Test &test)
+Choice retried(const Search &search, Choice best)
 {
-    Choice best{.pivot = Pivot::None, .column = kNone, .partner = kNone};
-    while (true)
+    while (Refusal *refusal = search.refusals.lapsed())
     {
-        const Index next = turns.next(test.permutation, window.first(), window.end());
-        if (next == kNone)
-        {
-            return best;
-        }
-        const Index c = window.bring(next);
-        const Choice choice = tried(window, a, c, test);
+        const Choice choice = tried(search, refusal->column);
         if (choice.grade == Grade::Strict)
         {
             return choice;
         }
         best = better(best, choice);
-        turns.refuse(test.permutation[to_size(c)], window.first());
+        *refusal = refusal_at(search, choice.column, search.window.first());
+    }
+    return best;
+}
+
+Choice untried(const Search &search, Choice best)
+{
+    Turns &turns = search.turns;
+    const Window &window = search.window;
+    for (Index column = turns.next(window); column != kNone; column = turns.next(window))
+    {
+        const Choice choice = tried(search, column);
+        if (choice.grade == Grade::Strict)
+        {
+            return choice;
+        }
+        best = better(best, choice);
+        search.refusals.add(refusal_at(search, choice.column, window.first()));
+    }
+    return best;
+}
+
+Choice remaining(const Search &search, Choice best)
+{
+    const Index k = search.window.first();
+    while (Refusal *refusal = search.refusals.oldest(k))
+    {
+        refusal->turn = k;
+        const Choice choice = tried(search, refusal->column);
+        if (choice.grade == Grade::Strict)
+        {
+            return choice;
+        }
+        best = better(best, choice);
+    }
+    return best;
+}
+
+Choice next_of(const Search &search)
+{
+    Choice best = kNothing;
+    for (const auto group : {retried, untried, remaining})
+    {
+        best = group(search, best);
+        if (best.grade == Grade::Strict)
+        {
+            return best;
+        }
+    }
+    return best;
+}
+
+bool proves(const Refusal &refusal, const Test &test) noexcept
+{
+    const Real floor = test.floor_of(refusal.column);
+    const Real diagonal = std::abs(refusal.diagonal);
+    const Real entry = std::abs(refusal.entry);
+    const bool taken = diagonal > floor && limited(entry, diagonal, test.u);
+    return !(entry <= floor) && !taken;
+}
+
+void recheck(const Search &search)
+{
+    Window &window = search.window;
+    for (Refusal &refusal : search.refusals.follow(window))
+    {
+        if (window.place_of(refusal.witness) < window.first())
+        {
+            const Index c = window.bring(window.place_of(refusal.column));
+            refusal = refusal_at(search, c, refusal.turn);
+        }
+        refusal.stands = refusal.stands && proves(refusal, search.test);
+    }
+}
+
+void survey(const Search &search, Index from, Index to)
+{
+    for (Index c = from; c < to; ++c)
+    {
+        Refusal refusal = refusal_at(search, c, kNone);
+        refusal.stands = proves(refusal, search.test);
+        search.refusals.add(refusal);
     }
 }
 
@@ -299,36 +407,36 @@ std::unique_ptr<Pivoting> Threshold::fresh() const
 
 void Threshold::prepare(Index largest)
 {
-    permutation_.assign(to_size(largest), 0);
+    room_.prepare(largest);
     floors_.assign(to_size(largest), 0.0);
     main_.assign(to_size(largest), 0.0);
     below_.assign(to_size(largest), 0.0);
     sizes_.assign(to_size(largest), 0);
-    panel_.assign(Window::room_of(largest), 0.0);
-    turns_.prepare(largest);
+    refusals_.prepare(largest);
 }
 
 Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Settings &settings)
 {
     start(front, settings.small);
-    const Tile<Real> a = front.values;
     const std::size_t summed = to_size(front.summed);
-    const std::span<Index> permutation = std::span(permutation_).first(summed);
+    const std::span<const Index> permutation = std::span(room_.permutation).first(summed);
     const std::span<const Real> floors = std::span(floors_).first(summed);
-    Window window(kernel, a, permutation, panel_);
-    const Test test{.u = settings.u,
-                    .weak = settings.weak.value_or(settings.u),
-                    .floors = floors,
-                    .permutation = permutation};
+    Window window(kernel, front.values, front.summed, room_);
+    const Search search{
+        .window = window,
+        .turns = turns_,
+        .refusals = refusals_,
+        .a = front.values,
+        .test = {.u = settings.u,
+                 .weak = settings.weak.value_or(settings.u),
+                 .floors = floors,
+                 .permutation = permutation},
+    };
+    survey(search, front.summed - front.delayed, front.summed);
     Counts counts{};
     Index pivots = 0;
-    while (true)
+    for (Choice choice = next_of(search); choice.pivot != Pivot::None; choice = next_of(search))
     {
-        const Choice choice = chosen(window, turns_, a, test);
-        if (choice.pivot == Pivot::None)
-        {
-            break;
-        }
         place(window, choice);
         const Index k = window.first();
         if (choice.pivot == Pivot::Zero)
@@ -338,14 +446,15 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
         }
         else
         {
-            window.eliminate(pivot_at(a, k, size_of(choice.pivot), pivots));
+            window.eliminate(pivot_at(front.values, k, size_of(choice.pivot), pivots));
         }
         count(counts, choice.pivot, main_[to_size(k)]);
         counts.weak += choice.grade == Grade::Weak ? 1 : 0;
         ++pivots;
+        recheck(search);
     }
-    window.flush();
-    counts.nonfinite = nonfinite_of(a, window.first(), front.summed);
+    window.close();
+    counts.nonfinite = nonfinite_of(front.values, window.first(), front.summed);
     return result(front.summed, window.first(), pivots, counts);
 }
 
@@ -356,7 +465,8 @@ void Threshold::start(const Front &front, Real small)
         throw Error(ErrorKind::Internal, "threshold pivoting", "was not prepared for the front");
     }
     fill(std::span(floors_).first(to_size(front.summed)), front.references, small);
-    turns_.start(front.summed);
+    turns_.start(front.summed - front.delayed);
+    refusals_.clear();
 }
 
 void Threshold::zero_at(Index k, Index pivots)
@@ -389,7 +499,7 @@ Elimination Threshold::result(Index summed, Index count, Index pivots, const Cou
 {
     return {
         .count = count,
-        .permutation = std::span<const Index>(permutation_).first(to_size(summed)),
+        .permutation = std::span<const Index>(room_.permutation).first(to_size(summed)),
         .d =
             {
                 .main = std::span<const Real>(main_).first(to_size(count)),

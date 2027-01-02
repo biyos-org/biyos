@@ -57,10 +57,16 @@ using biyos::test::singular;
 using biyos::test::Sizes;
 using biyos::test::SolverTest;
 using biyos::test::System;
+using biyos::test::weak;
 
 constexpr Sizes kSquare{.primal = 8, .dual = 8, .links = 2};
 constexpr Sizes kWide{.primal = 40, .dual = 30, .links = 3};
+constexpr Sizes kWeak[] = {
+    {.primal = 150, .dual = 60, .links = 8},
+    {.primal = 150, .dual = 30, .links = 20},
+};
 constexpr std::uint64_t kSeeds = 4;
+constexpr std::uint64_t kDraws = 12;
 constexpr Index kCopies = 4;
 constexpr Real kSteep = 1e-300;
 constexpr Real kFlat = 1e10;
@@ -219,6 +225,21 @@ TEST_P(SolverTest, Families)
             EXPECT_TRUE(report.zeros.empty());
             EXPECT_EQ(report.perturbed, 0);
             expect_solves(*solver, system.matrix);
+        }
+    }
+}
+
+TEST_P(SolverTest, Weak)
+{
+    const auto solver = made();
+    for (const Sizes &sizes : kWeak)
+    {
+        for (std::uint64_t seed = 1; seed <= kDraws; ++seed)
+        {
+            const System system = weak(seed, sizes);
+            const Report &report = factored(*solver, system.matrix);
+            EXPECT_EQ(report.claim, Report::Claim::Exact);
+            EXPECT_EQ(report.inertia, system.inertia) << seed;
         }
     }
 }

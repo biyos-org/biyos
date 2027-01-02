@@ -137,7 +137,7 @@ std::optional<Real> Ladder::first(Real u) noexcept
     return weak < u ? std::optional(weak) : std::nullopt;
 }
 
-std::optional<Real> Ladder::next(Real weak, std::optional<Real> drift, Real u) noexcept
+std::optional<Real> Ladder::advance(Real weak, std::optional<Real> drift, Real u) noexcept
 {
     const Real second = std::sqrt(Tolerances::half_digits(1.0) * u);
     if (weak < second)

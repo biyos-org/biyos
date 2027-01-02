@@ -401,7 +401,8 @@ bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
     absorb(node, frame, front);
     const Front columns{.values = front,
                         .summed = frame.summed,
-                        .references = references_of(variables, frame.summed)};
+                        .references = references_of(variables, frame.summed),
+                        .delayed = frame.delays};
     const Elimination elimination = tools_.pivoting.eliminate(tools_.kernel,
                                                               columns,
                                                               signs_of(variables, frame.summed),

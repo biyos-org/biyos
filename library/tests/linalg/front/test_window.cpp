@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "draws.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
@@ -19,6 +20,7 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,9 +29,9 @@ namespace
 {
 
 using biyos::ErrorKind;
+using biyos::identical;
 using biyos::Index;
 using biyos::Real;
-using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::apply_pivot;
 using biyos::linalg::Block;
@@ -144,31 +146,39 @@ struct Eager
     }
 };
 
+Window::Room blank(Index rows)
+{
+    Window::Room room;
+    room.prepare(rows);
+    std::ranges::fill(room.panel, kNan);
+    return room;
+}
+
 class Compared
 {
   public:
     Compared(const Block &front, Index summed)
-        : eager_{.front = front, .permutation = identity(summed)}, front_(front),
-          permutation_(to_size(summed)), panel_(Window::room_of(front.rows()), kNan),
-          window_(kernel_, tile_of(front_), permutation_, panel_)
+        : eager_{.front = front, .permutation = identity(summed)}, front_(front), summed_(summed),
+          room_(blank(front.rows())), window_(kernel_, tile_of(front_), summed, room_)
     {
     }
 
     Window &window() { return window_; }
     Block &front() { return front_; }
-    bool done() const { return window_.first() == to_index(permutation_.size()); }
-    Index held() const { return window_.end() - window_.first(); }
+    const Block &eager() const { return eager_.front; }
+    bool done() const { return window_.first() == summed_; }
+    Index held() const { return window_.current() - window_.first(); }
 
     bool idle() const
     {
-        return std::ranges::all_of(panel_, [](Real value) { return std::isnan(value); });
+        return std::ranges::all_of(room_.panel, [](Real value) { return std::isnan(value); });
     }
 
     void bring(Index c)
     {
-        const Index end = window_.end();
+        const Index want = c < window_.current() ? c : window_.end();
         const Index to = window_.bring(c);
-        EXPECT_EQ(to, c < end ? c : end);
+        EXPECT_EQ(to, want);
         eager_.exchange(to, c);
     }
 
@@ -190,18 +200,19 @@ class Compared
         eager_.skip();
     }
 
-    void expect_current() const { expect_columns(window_.first(), window_.end()); }
+    void expect_current() const { expect_columns(window_.first(), window_.current()); }
 
     void expect_whole()
     {
-        window_.flush();
+        window_.close();
         expect_columns(0, front_.columns());
     }
 
   private:
     void expect_columns(Index from, Index to) const
     {
-        ASSERT_EQ(permutation_, eager_.permutation);
+        ASSERT_TRUE(std::ranges::equal(std::span(room_.permutation).first(to_size(summed_)),
+                                       eager_.permutation));
         ASSERT_EQ(window_.first(), eager_.first);
         const Real allowed = kRounding * front_.rows();
         for (Index j = from; j < to; ++j)
@@ -215,8 +226,8 @@ class Compared
 
     Eager eager_;
     Block front_;
-    std::vector<Index> permutation_;
-    std::vector<Real> panel_;
+    Index summed_;
+    Window::Room room_;
     Native kernel_;
     Window window_;
 };
@@ -332,6 +343,7 @@ TEST(WindowTest, Zeros)
         pair.skip();
     }
     EXPECT_TRUE(pair.idle());
+    EXPECT_EQ(pair.window().end(), pair.window().first());
     pair.bring(kLong.summed - 1);
     pair.eliminate(1);
     pair.bring(kLong.summed - 1);
@@ -354,21 +366,95 @@ TEST(WindowTest, Late)
     pair.expect_current();
 }
 
-TEST(WindowTest, Held)
+TEST(WindowTest, Returned)
 {
     Engine engine(4);
     Compared pair(dominant(engine, kLong.rows), kLong.summed);
-    for (Index c = 0; c < Window::kPending + kPast; ++c)
+    pair.eliminate(1);
+    for (Index c = 1; c < 1 + kPast; ++c)
     {
         pair.bring(c);
     }
-    for (Index k = 0; k < Window::kPending + 1; ++k)
+    EXPECT_EQ(pair.window().end(), 1 + kPast);
+    pair.window().flush();
+    EXPECT_EQ(pair.window().end(), 1);
+    EXPECT_EQ(pair.window().current(), kLong.summed);
+    pair.expect_current();
+    EXPECT_EQ(pair.window().bring(kLong.summed - 1), kLong.summed - 1);
+}
+
+TEST(WindowTest, Opened)
+{
+    Engine engine(7);
+    Compared pair(dominant(engine, kLong.rows), kLong.summed);
+    for (Index k = 0; k < kLong.summed; ++k)
     {
+        if (k == pair.window().end())
+        {
+            pair.window().open(Window::kPending);
+            EXPECT_EQ(pair.window().end(), (std::min)(k + Window::kPending, kLong.summed));
+        }
         pair.eliminate(1);
         pair.expect_current();
     }
-    EXPECT_EQ(pair.held(), kPast - 1);
     pair.expect_whole();
+}
+
+TEST(WindowTest, Places)
+{
+    Engine engine(8);
+    Compared pair(dominant(engine, kLong.rows), kLong.summed);
+    const Window &window = pair.window();
+    pair.bring(0);
+    pair.eliminate(1);
+    pair.bring(7);
+    pair.bring(9);
+    pair.exchange(1, 2);
+    EXPECT_EQ(window.column_at(1), 9);
+    for (Index c = 0; c < kLong.rows; ++c)
+    {
+        EXPECT_EQ(window.place_of(window.column_at(c)), c);
+    }
+    EXPECT_EQ(window.place_of(kLong.summed), kLong.summed);
+}
+
+TEST(WindowTest, Change)
+{
+    Engine engine(9);
+    Compared pair(dominant(engine, kLong.rows), kLong.summed);
+    for (const Index size : {1, 2})
+    {
+        pair.bring(kLong.summed - 1);
+        pair.bring(kLong.summed - 2);
+        const Block before = pair.eager();
+        pair.eliminate(size);
+        const Window::Change change = pair.window().change();
+        for (Index j = pair.window().first(); j < kLong.summed; ++j)
+        {
+            const Real want = before.at(kLong.rows - 1, j) - pair.eager().at(kLong.rows - 1, j);
+            EXPECT_NEAR(change.at(kLong.rows - 1, j), want, kRounding * kLong.rows);
+        }
+    }
+    pair.bring(kLong.summed - 1);
+    pair.skip();
+    EXPECT_EQ(pair.window().change().left.columns(), 0);
+}
+
+TEST(WindowTest, Abandoned)
+{
+    Engine engine(9);
+    Native kernel;
+    Window::Room room = blank(kLong.rows);
+    Block left = dominant(engine, kLong.rows);
+    Window open(kernel, tile_of(left), kLong.summed, room);
+    open.eliminate(pivot_of(left, 0, 1).view());
+    open.flush();
+    open.eliminate(pivot_of(left, 1, 1).view());
+    open.bring(kPast);
+    const Block whole = dominant(engine, kLong.rows);
+    Block front = whole;
+    Window(kernel, tile_of(front), kLong.summed, room).close();
+    EXPECT_TRUE(std::ranges::equal(front.values(), whole.values(), identical));
 }
 
 TEST(WindowTest, Refused)
@@ -377,9 +463,8 @@ TEST(WindowTest, Refused)
     Compared pair(dominant(engine, kLong.rows), kLong.summed);
     const Pivots two{.main = {1.0, 1.0}, .below = {0.0, 0.0}, .sizes = {2}};
     Window &window = pair.window();
-    pair.bring(0);
-    pair.bring(1);
     pair.eliminate(1);
+    pair.bring(1);
     EXPECT_EQ(misuse([&] { window.bring(0); }),
               "internal error: front window: column 0 is outside 1 to 50");
     EXPECT_EQ(misuse([&] { window.bring(50); }),

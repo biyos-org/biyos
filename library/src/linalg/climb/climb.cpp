@@ -108,7 +108,7 @@ bool Climb::rise(const Attempt &attempt)
         announce(attempt.timing.stream,
                  numeric::Refusal{.weak = *weak, .pivots = pivots, .drift = verdict.drift},
                  EventLevel::Debug);
-        weak = memory_.ladder.next(*weak, verdict.drift, u);
+        weak = memory_.ladder.advance(*weak, verdict.drift, u);
     }
     memory_.ladder.climbed(work, false);
     return false;

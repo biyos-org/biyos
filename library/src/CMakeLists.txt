@@ -310,6 +310,8 @@ add_library(biyos_internal ${internal_kind}
     linalg/factor/factor.cpp
     linalg/factor/lapack.cpp
     linalg/factor/multifrontal.cpp
+    linalg/front/exchanges.cpp
+    linalg/front/refusals.cpp
     linalg/front/step.cpp
     linalg/front/turns.cpp
     linalg/front/window.cpp

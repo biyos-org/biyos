@@ -25,6 +25,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -196,6 +197,20 @@ class FarTest : public testing::Test
 
     Result solve(const Scene &scene) { return solve(scene.model(), scene.start()); }
 
+    Scene returning()
+    {
+        for (const Real distance : kDistances)
+        {
+            const Scene scene = steep(distance);
+            solve(scene);
+            if (returns == 1)
+            {
+                return scene;
+            }
+        }
+        throw std::logic_error("no start needs a second run");
+    }
+
     FakeClock &clock;
     Env env;
     std::vector<int> iterations;
@@ -227,7 +242,7 @@ TEST_F(FarTest, Rows)
 
 TEST_F(FarTest, Crossed)
 {
-    expect_level(solve(steep(1e13)), 0.0);
+    expect_level(solve(returning()), 0.0);
     const auto returned = std::ranges::find(heard, kReturned);
     ASSERT_NE(returned, heard.end());
     EXPECT_EQ(std::count(heard.begin(), returned, kMoved), 0);
@@ -236,7 +251,7 @@ TEST_F(FarTest, Crossed)
 
 TEST_F(FarTest, Excused)
 {
-    const Scene scene = steep(1e13);
+    const Scene scene = returning();
     const Reals origin(scene.start().size());
     solve(scene);
     const int whole = iterations.back();

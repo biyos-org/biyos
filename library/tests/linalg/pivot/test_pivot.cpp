@@ -117,6 +117,10 @@ TEST(PivotTest, Front)
     const std::vector<Real> references{1.0, 1.0};
     EXPECT_EQ(refused({tile, 3, references}, {}, kSettings),
               "invalid argument: pivoting: references are 2, not 3");
+    EXPECT_EQ(refused({tile, 2, {}, -1}, {}, kSettings),
+              "invalid argument: pivoting: delayed columns are -1, outside [0, 2]");
+    EXPECT_EQ(refused({tile, 2, {}, 3}, {}, kSettings),
+              "invalid argument: pivoting: delayed columns are 3, outside [0, 2]");
 }
 
 TEST(PivotTest, Signs)

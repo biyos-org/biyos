@@ -25,7 +25,7 @@ class Ladder
 
     static std::optional<Real> first(Real u) noexcept;
     static Index corrections(Real drift) noexcept;
-    std::optional<Real> next(Real weak, std::optional<Real> drift, Real u) noexcept;
+    std::optional<Real> advance(Real weak, std::optional<Real> drift, Real u) noexcept;
 
   private:
     struct Recent
