@@ -44,6 +44,20 @@ TEST(DotTest, Sums)
     EXPECT_EQ(dot(x, std::span(ones).first(x.size())), 7.0);
 }
 
+TEST(DotTest, Pairs)
+{
+    const Reals ones(4, 1.0);
+    EXPECT_EQ(dot(Reals{1.0, 1.0, kHuge, -kHuge}, ones), 2.0);
+    EXPECT_EQ(dot(Reals{kHuge, -kHuge, 1.0, 1.0}, ones), 2.0);
+}
+
+TEST(DotTest, Tail)
+{
+    const Reals ones(6, 1.0);
+    EXPECT_EQ(dot(Reals{kHuge, 0.0, -kHuge, 0.0, 1.0}, std::span(ones).first(5)), 1.0);
+    EXPECT_EQ(dot(Reals{kHuge, 0.0, 0.0, 0.0, -kHuge, 1.0}, ones), 1.0);
+}
+
 TEST(DotTest, Rows)
 {
     const Reals y{1.0, kHuge, 3.0, -kHuge, 5.0, 7.0, 11.0};

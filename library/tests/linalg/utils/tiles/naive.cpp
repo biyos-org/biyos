@@ -6,8 +6,10 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/product/absorb.hpp"
 #include "linalg/sparse/block.hpp"
+#include "linalg/vector/dot.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <span>
 #include <vector>
 
@@ -19,7 +21,9 @@ namespace
 
 using linalg::Block;
 using linalg::Diagonal;
+using linalg::dot;
 using linalg::Factored;
+using linalg::kTile;
 using linalg::Rows;
 using linalg::Tile;
 
@@ -126,6 +130,18 @@ Block product(const Block &x, const Block &y)
     return z;
 }
 
+Index block_end(Tile<const Real> l, Index j)
+{
+    const Index next = (j / kTile + 1) * kTile;
+    return l.columns() <= kTile ? l.rows() : (std::min)(next, l.columns());
+}
+
+Real dot_between(std::span<const Real> x, std::span<const Real> y, Index start, Index stop)
+{
+    const std::size_t size = to_size(stop - start);
+    return dot(x.subspan(to_size(start), size), y.subspan(to_size(start), size));
+}
+
 Block transposed(const Block &x)
 {
     Block t(x.columns(), x.rows());
@@ -183,10 +199,9 @@ void naive_backward(Tile<const Real> l, Tile<Real> b)
     {
         for (Index j = l.columns() - 1; j >= 0; --j)
         {
-            for (Index i = j + 1; i < l.rows(); ++i)
-            {
-                b.at(j, c) -= l.at(i, j) * b.at(i, c);
-            }
+            const Index stop = block_end(l, j);
+            b.at(j, c) -= dot_between(l.column(j), b.column(c), stop, l.rows());
+            b.at(j, c) -= dot_between(l.column(j), b.column(c), j + 1, stop);
         }
     }
 }

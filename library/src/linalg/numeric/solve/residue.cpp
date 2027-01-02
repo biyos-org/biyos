@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <span>
+#include <utility>
 
 namespace biyos::linalg::numeric
 {
@@ -24,8 +25,10 @@ void Residue::widen(Index width)
 {
     if (width > side_.columns())
     {
-        side_ = Block(side_.rows(), width);
-        rest_ = Block(rest_.rows(), width);
+        Block side(side_.rows(), width);
+        Block rest(rest_.rows(), width);
+        side_ = std::move(side);
+        rest_ = std::move(rest);
     }
 }
 

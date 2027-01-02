@@ -10,7 +10,7 @@
 namespace biyos::linalg::numeric
 {
 
-struct Costs
+struct Least
 {
     Offset part = Offset{1} << 11;
     Offset tree = Offset{1} << 18;
@@ -21,7 +21,7 @@ class Cut
   public:
     Cut(std::span<const symbolic::Node> nodes,
         const symbolic::Children &children,
-        const Costs &costs = {});
+        const Least &least = {});
 
     Index parts() const noexcept;
     Index above(Index part) const noexcept;

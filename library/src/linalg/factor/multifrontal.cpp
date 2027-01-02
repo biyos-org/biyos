@@ -183,8 +183,8 @@ void Multifrontal::do_solve(Part part, Tile<Real> block, Timing timing)
     numeric::Substitution solves = substitution();
     if (block.columns() > width_)
     {
+        solves.fit(block.columns(), timing.stream);
         width_ = block.columns();
-        solves.fit(width_, timing.stream);
     }
     if (climb_ && part == Part::All)
     {
