@@ -352,6 +352,7 @@ Recorder::Recorder(const Form &form, const Blocks &blocks, const Tolerances &tol
       x_(form.original().variables.own.size()), u_(to_size(blocks.size())),
       gaps_(to_size(blocks.size())), net_(parts_of(form.counts())), prices_(net_),
       charges_(to_size(form.counts().slacks)), margins_(charges_.size()),
+      loose_(to_size(form.counts().rows)),
       farkas_{.rows = std::vector<Real>(to_size(form.counts().rows)),
               .residual = std::vector<Real>(to_size(form.counts().variables))},
       bounds_(entries_of(form.original().variables)), rows_(entries_of(form.original().rows)),
@@ -392,6 +393,16 @@ Real Recorder::held_gap() const noexcept
 const Parts &Recorder::net() const noexcept
 {
     return net_;
+}
+
+std::span<const Real> Recorder::loose(std::span<const Real> lambda) noexcept
+{
+    for (const Index i : form_.layout().rows.members)
+    {
+        const std::size_t row = to_size(i);
+        loose_[row] = stopping::loose_of(rows_[row], lambda[row], tolerances_);
+    }
+    return loose_;
 }
 
 stopping::Gaps Recorder::priced(const Iterate &prices) noexcept

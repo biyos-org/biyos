@@ -484,6 +484,18 @@ Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerance
     return pull.distance - pull.allowance;
 }
 
+Real loose_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
+{
+    const Real size = std::abs(multiplier);
+    if (!binds(entry, multiplier))
+    {
+        return size;
+    }
+    const Pull pull = pull_of(entry, multiplier, tolerances);
+    const Real inside = -pull.distance;
+    return inside > 0.0 ? size * (std::min)(1.0, inside / pull.allowance) : 0.0;
+}
+
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     if (!record.bounds || !record.rows)

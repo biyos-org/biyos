@@ -217,6 +217,7 @@ bool missed(const Entry &entry, Real multiplier) noexcept;
 void add(Gaps &gaps, const Entry &entry, Real multiplier) noexcept;
 Pull pull_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
 Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
+Real loose_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
 Real share_of(const Entry &entry, const Tolerances &tolerances) noexcept;
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check stationarity_at(std::optional<Real> value,
