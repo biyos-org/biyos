@@ -107,6 +107,11 @@ void Recorder::accept(const tree::Node &node)
     explorer_.accept(node);
 }
 
+void Recorder::hold(const tree::Node &node)
+{
+    explorer_.hold(node);
+}
+
 std::span<const tree::Branch> Recorder::split(const tree::Node &node,
                                               const tree::Box &box,
                                               const tree::Bounds &bounds)

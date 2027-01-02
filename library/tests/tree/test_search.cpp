@@ -37,6 +37,7 @@ using biyos::TerminationStatus;
 using biyos::TimingTree;
 using biyos::to_size;
 using biyos::test::bounded;
+using biyos::test::claimed;
 using biyos::test::enumerated;
 using biyos::test::estimated;
 using biyos::test::expect;
@@ -65,6 +66,9 @@ using biyos::tree::Result;
 
 constexpr unsigned kInstances = 20;
 constexpr Index kDepth = 6;
+constexpr Candidate kLoose{.objective = kFound.objective, .converged = false};
+constexpr Candidate kClose{.objective = kFound.objective + 0.5, .converged = true};
+constexpr Candidate kBeyond{.objective = kFound.objective + 1.5, .converged = true};
 
 struct Told
 {
@@ -154,6 +158,19 @@ class SearchTest : public biyos::test::SearchFixture
 
     Told told_;
 };
+
+void expect_claimed(const Result &result, std::uint64_t source)
+{
+    SCOPED_TRACE(source);
+    expect(result, TerminationStatus::NotSolved, Claim::None);
+    ASSERT_TRUE(result.tree.incumbent);
+    EXPECT_EQ(result.tree.incumbent->objective, kLoose.objective);
+    ASSERT_TRUE(result.claimed);
+    EXPECT_EQ(result.claimed->source, source);
+    EXPECT_EQ(result.claimed->incumbent.objective, kClose.objective);
+    EXPECT_EQ(result.claimed->report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(result.claimed->report.claim, Claim::Local);
+}
 
 }
 
@@ -341,14 +358,126 @@ TEST_F(SearchTest, Tie)
 
 TEST_F(SearchTest, TieConverged)
 {
-    const Candidate loose{.objective = kFound.objective, .converged = false};
     const Result later =
-        scripted({{bounded(0.0), 2}, {bounded(9.5, loose), 0}, {bounded(9.5, kFound), 0}});
+        scripted({{bounded(0.0), 2}, {bounded(9.5, kLoose), 0}, {bounded(9.5, kFound), 0}});
     EXPECT_EQ(later.source, 2U);
     EXPECT_EQ(later.report.claim, Claim::Global);
     const Result sooner =
-        scripted({{bounded(0.0), 2}, {bounded(9.5, kFound), 0}, {bounded(9.5, loose), 0}});
+        scripted({{bounded(0.0), 2}, {bounded(9.5, kFound), 0}, {bounded(9.5, kLoose), 0}});
     EXPECT_EQ(sooner.source, 1U);
+}
+
+TEST_F(SearchTest, Claimed)
+{
+    const std::vector<Step> later{{estimated(0.0), 2},
+                                  {estimated(9.5, kLoose), 0},
+                                  {estimated(9.5, kClose), 0}};
+    const std::vector<Step> sooner{{estimated(0.0), 2},
+                                   {estimated(9.5, kClose), 0},
+                                   {estimated(9.5, kLoose), 0}};
+    const std::vector<Step> together{{claimed(estimated(9.5, kLoose), kClose.objective), 0}};
+    expect_claimed(scripted(later), 2);
+    expect_claimed(scripted(sooner), 1);
+    expect_claimed(scripted(together), 0);
+}
+
+TEST_F(SearchTest, Unclaimed)
+{
+    EXPECT_FALSE(scripted({{estimated(9.5, kLoose), 0}}).claimed);
+    EXPECT_FALSE(scripted({{estimated(9.5, kFound), 0}}).claimed);
+    EXPECT_FALSE(scripted({{claimed(estimated(9.5, kLoose), kBeyond.objective), 0}}).claimed);
+}
+
+TEST_F(SearchTest, Lowest)
+{
+    const Candidate higher{.objective = kClose.objective + 0.25, .converged = true};
+    const std::vector<Step> steps{{estimated(0.0), 2},
+                                  {claimed(estimated(9.5, kLoose), kClose.objective), 0},
+                                  {estimated(9.5, higher), 0}};
+    expect_claimed(scripted(steps), 1);
+}
+
+TEST_F(SearchTest, ClaimedFinite)
+{
+    for (const Real objective : {kNaN, -kInfinity, kInfinity})
+    {
+        const std::vector<Step> steps{{estimated(0.0), 2},
+                                      {claimed(estimated(9.5, kLoose), objective), 0},
+                                      {estimated(9.5, kClose), 0}};
+        expect_claimed(scripted(steps), 2);
+    }
+}
+
+TEST_F(SearchTest, Drift)
+{
+    const Candidate lower{.objective = kLoose.objective - 0.8, .converged = false};
+    Scripted explorer({{estimated(0.0), 2},
+                       {estimated(9.5, kClose), 0},
+                       {estimated(1.0), 2},
+                       {estimated(9.5, kLoose), 0},
+                       {estimated(9.0, lower), 0}});
+    const Result result = searched(explorer, kColumns);
+    EXPECT_EQ(explorer.seen().accepted, (std::vector<std::uint64_t>{1, 3, 4}));
+    EXPECT_EQ(explorer.seen().held, (std::vector<std::uint64_t>{1}));
+    EXPECT_EQ(result.source, 4U);
+    EXPECT_FALSE(result.claimed);
+}
+
+TEST_F(SearchTest, Proof)
+{
+    const Result result = scripted({{claimed(bounded(9.2, kLoose), kClose.objective), 0}});
+    expect(result, TerminationStatus::Optimal, Claim::Global);
+    ASSERT_TRUE(result.claimed);
+    EXPECT_EQ(result.claimed->report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(result.claimed->report.claim, Claim::Local);
+}
+
+TEST_F(SearchTest, Limited)
+{
+    options_.set_int(Option::NodeLimit, 1);
+    const Result result = scripted({{claimed(estimated(0.0, kLoose), kClose.objective), 2}});
+    expect(result, TerminationStatus::NodeLimit, Claim::None);
+    ASSERT_TRUE(result.claimed);
+    EXPECT_EQ(result.claimed->report.status, TerminationStatus::NodeLimit);
+    EXPECT_EQ(result.claimed->report.claim, Claim::Local);
+}
+
+TEST_F(SearchTest, Open)
+{
+    const std::vector<Step> steps{{estimated(9.2), 2},
+                                  {claimed(estimated(9.5, kLoose), kClose.objective), 0},
+                                  {estimated(9.5), 0}};
+    const Result result = scripted(steps);
+    EXPECT_EQ(result.tree.open, 1);
+    expect_claimed(result, 1);
+    options_.set_int(Option::NodeLimit, 2);
+    const Result limited = scripted(steps);
+    EXPECT_EQ(limited.tree.open, 1);
+    ASSERT_TRUE(limited.claimed);
+    EXPECT_EQ(limited.claimed->report.status, TerminationStatus::NodeLimit);
+    EXPECT_EQ(limited.claimed->report.claim, Claim::Local);
+}
+
+TEST_F(SearchTest, Beside)
+{
+    std::vector<Step> steps{{estimated(0.0), 2},
+                            {estimated(4.0, kLoose), 2},
+                            {estimated(9.2), 0},
+                            {estimated(9.5), 0},
+                            {estimated(8.0), 2},
+                            {estimated(8.5), 0},
+                            {estimated(8.8), 0}};
+    Scripted plain(steps);
+    const Result alone = searched(plain, kColumns);
+    steps[1].evaluation.claimed = kClose;
+    Scripted explorer(steps);
+    const Result result = searched(explorer, kColumns);
+    EXPECT_EQ(explorer.seen().held, (std::vector<std::uint64_t>{1}));
+    EXPECT_EQ(explorer.seen().visited, plain.seen().visited);
+    EXPECT_EQ(explorer.seen().incumbents, plain.seen().incumbents);
+    EXPECT_EQ(result.tree.nodes, alone.tree.nodes);
+    EXPECT_EQ(result.tree.bound, alone.tree.bound);
+    EXPECT_EQ(result.source, alone.source);
 }
 
 TEST_F(SearchTest, NotFinite)

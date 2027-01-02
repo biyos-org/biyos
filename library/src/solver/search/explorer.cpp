@@ -11,6 +11,7 @@
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "model/kinds.hpp"
+#include "model/model.hpp"
 #include "solver/result.hpp"
 #include "solver/search/candidate.hpp"
 #include "solver/search/node.hpp"
@@ -34,12 +35,41 @@ namespace
 constexpr StaticName kRound = "round";
 constexpr StaticName kFix = "fix";
 
+void reserve(Point &point, const Model &model)
+{
+    const std::size_t columns = to_size(model.n_variables());
+    point.x.reserve(columns);
+    point.rows.reserve(to_size(model.n_constraints()));
+    point.bounds.reserve(columns);
+}
+
+bool beats(const tree::Candidate &one, const std::optional<tree::Candidate> &held) noexcept
+{
+    return !held || better(one, *held);
+}
+
 void describe(Event &event, std::string_view brick, Real objective)
 {
     event.module = kSolver.text();
     event.fields = {{"objective", text_of(objective)},
                     {"brick", std::string(brick)},
                     {"rank", "1"}};
+}
+
+struct Trade
+{
+    Real objective;
+    Real best;
+    Real allowed;
+};
+
+void describe(Event &event, const Trade &trade)
+{
+    event.module = kSolver.text();
+    event.text = "a better point within the gap tolerance fails the convergence tests";
+    event.fields = {{"objective", text_of(trade.objective)},
+                    {"best", text_of(trade.best)},
+                    {"tol", text_of(trade.allowed)}};
 }
 
 }
@@ -56,9 +86,10 @@ Explorer::Explorer(NodeSolve &solve,
     point_.reserve(columns);
     pins_.lower.reserve(columns);
     pins_.upper.reserve(columns);
-    found_.point.x.reserve(columns);
-    found_.point.rows.reserve(to_size(solve.model().n_constraints()));
-    found_.point.bounds.reserve(columns);
+    for (Point *point : {&found_.point, &passed_.point, &best_.point, &held_.point})
+    {
+        reserve(*point, solve.model());
+    }
 }
 
 tree::Depths Explorer::depths(const tree::Box &box) const
@@ -84,7 +115,7 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
     }
     if (evaluation.outcome == tree::Outcome::Bounded)
     {
-        evaluation.candidate = attempt(node, box);
+        attempt(node, box, evaluation);
     }
     const Real candidate = evaluation.candidate ? evaluation.candidate->objective : kInfinity;
     leaf_ = closed(node, solved, candidate, incumbent);
@@ -94,10 +125,26 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
 void Explorer::accept(const tree::Node &node)
 {
     check(node);
-    best_ = found_.point;
-    const Real objective = solve_.sense() * found_.objective;
-    const auto fill = [&](Event &event) { describe(event, found_.brick, objective); };
-    timing_.stream.emit(EventKind::Solution, EventLevel::Info, fill);
+    best_ = found_;
+    announce(best_);
+}
+
+void Explorer::hold(const tree::Node &node)
+{
+    check(node);
+    held_ = passed_;
+}
+
+void Explorer::replace_incumbent()
+{
+    const Real sense = solve_.sense();
+    const Trade trade{.objective = sense * held_.objective,
+                      .best = sense * best_.objective,
+                      .allowed = gap_.allowance(held_.objective)};
+    const auto fill = [&](Event &event) { describe(event, trade); };
+    timing_.stream.emit(EventKind::Message, EventLevel::Info, fill);
+    best_ = held_;
+    announce(best_);
 }
 
 std::span<const tree::Branch> Explorer::split(const tree::Node &node,
@@ -144,26 +191,50 @@ bool Explorer::closed(const tree::Node &node,
     return still && gap_.closes((std::min)(candidate, incumbent), value);
 }
 
-std::optional<tree::Candidate> Explorer::attempt(const tree::Node &node, const tree::Box &box)
+void Explorer::attempt(const tree::Node &node, const tree::Box &box, tree::Evaluation &evaluation)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, kRound);
-    std::optional<tree::Candidate> found = solve_.round();
-    if (found)
-    {
-        keep(kRound.text(), *found);
-    }
-    const bool settled = found && found->converged;
+    weigh(kRound.text(), solve_.round(), evaluation);
+    const bool settled = evaluation.claimed.has_value();
     if (node.depth > 0 && (settled || !integral(solve_.model(), tolerances_, point_)))
     {
-        return found;
+        return;
     }
-    const std::optional<tree::Candidate> repaired = repair(box);
-    if (repaired && (!found || better(*repaired, *found)))
+    weigh(kFix.text(), repair(box), evaluation);
+}
+
+void Explorer::weigh(std::string_view brick,
+                     const std::optional<tree::Candidate> &candidate,
+                     tree::Evaluation &evaluation)
+{
+    if (!candidate)
     {
-        keep(kFix.text(), *repaired);
-        found = repaired;
+        return;
     }
-    return found;
+    if (beats(*candidate, evaluation.candidate))
+    {
+        evaluation.candidate = candidate;
+        keep(found_, brick, candidate->objective);
+    }
+    if (candidate->converged && beats(*candidate, evaluation.claimed))
+    {
+        evaluation.claimed = candidate;
+        keep(passed_, brick, candidate->objective);
+    }
+}
+
+void Explorer::keep(Found &found, std::string_view brick, Real objective) const
+{
+    found.brick = brick;
+    found.objective = objective;
+    found.point = solve_.settled();
+}
+
+void Explorer::announce(const Found &found) const
+{
+    const Real objective = solve_.sense() * found.objective;
+    const auto fill = [&](Event &event) { describe(event, found.brick, objective); };
+    timing_.stream.emit(EventKind::Solution, EventLevel::Info, fill);
 }
 
 std::optional<tree::Candidate> Explorer::repair(const tree::Box &box)
@@ -189,21 +260,19 @@ std::optional<std::span<const Real>> Explorer::point() const noexcept
     return std::span<const Real>(point_);
 }
 
-void Explorer::keep(std::string_view brick, const tree::Candidate &candidate)
-{
-    found_.brick = brick;
-    found_.objective = candidate.objective;
-    found_.point = solve_.settled();
-}
-
 std::span<const Real> Explorer::incumbent() const noexcept
 {
-    return best_.x;
+    return best_.point.x;
 }
 
 const Point &Explorer::best() const noexcept
 {
-    return best_;
+    return best_.point;
+}
+
+const Point &Explorer::claimed() const noexcept
+{
+    return held_.point;
 }
 
 void Explorer::check(const tree::Node &node) const

@@ -50,6 +50,7 @@ using biyos::test::continuous;
 using biyos::test::integer;
 using biyos::test::Mixed;
 using biyos::test::Rig;
+using biyos::test::sliding;
 using biyos::test::under;
 using biyos::tree::Candidate;
 using biyos::tree::Evaluation;
@@ -668,6 +669,46 @@ TEST(CandidateTest, Better)
     explorer.accept(kRoot);
     ASSERT_EQ(found.size(), 1U);
     EXPECT_EQ(found[0].brick, "fix");
+}
+
+TEST(CandidateTest, Claimed)
+{
+    Rig rig(built(sliding()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    ASSERT_TRUE(evaluation.claimed);
+    EXPECT_FALSE(evaluation.candidate->converged);
+    EXPECT_TRUE(evaluation.claimed->converged);
+    EXPECT_LT(evaluation.candidate->objective, evaluation.claimed->objective);
+    explorer.accept(kRoot);
+    explorer.hold(kRoot);
+    const Real lowest = rig.problem.objective(explorer.incumbent());
+    EXPECT_TRUE(identical(lowest, evaluation.candidate->objective));
+    explorer.replace_incumbent();
+    const Real claimed = rig.problem.objective(explorer.incumbent());
+    EXPECT_TRUE(identical(claimed, evaluation.claimed->objective));
+    ASSERT_EQ(found.size(), 2U);
+    EXPECT_EQ(found[0].brick, "round");
+    EXPECT_EQ(found[1].brick, "fix");
+}
+
+TEST(CandidateTest, Cheapest)
+{
+    Rig rig(built(sliding(3e-7)));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    ASSERT_TRUE(evaluation.claimed);
+    EXPECT_TRUE(evaluation.candidate->converged);
+    EXPECT_TRUE(identical(evaluation.claimed->objective, evaluation.candidate->objective));
+    explorer.accept(kRoot);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "round");
 }
 
 TEST(CandidateTest, Maximum)

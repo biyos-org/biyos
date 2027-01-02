@@ -5,8 +5,10 @@
 #include "model/model.hpp"
 #include "models.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -79,6 +81,41 @@ Mixed bowl()
             .squares = {1.0, 1.0},
             .rows = {{.linear = {1.0, 1.0}, .squares = {}, .lower = -kInfinity, .upper = 5.0}},
             .sense = ObjectiveSense::Minimize};
+}
+
+Mixed sliding(Real slide, Real price)
+{
+    return {.columns = {integer(0.0, 4.0), continuous(0.0, 200.0)},
+            .linear = {price - 2.0 - 2.0 * slide, -price},
+            .squares = {1.0, 0.0},
+            .rows = {{.linear = {-1.0, 1.0}, .squares = {}, .lower = -kInfinity, .upper = 100.0}},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed bent()
+{
+    Mixed mixed = sliding();
+    mixed.linear = {-0.99 - 2.0 * kSlide, 0.0};
+    mixed.squares = {1.0, -0.005};
+    return mixed;
+}
+
+Mixed stepped(Mixed mixed)
+{
+    mixed.columns.insert(mixed.columns.end(), {binary(), binary()});
+    mixed.linear.insert(mixed.linear.end(), {1.0, 1.5});
+    mixed.squares.insert(mixed.squares.end(), {0.0, 0.0});
+    mixed.rows.push_back(
+        {.linear = {0.0, 0.0, 2.0, 2.0}, .squares = {}, .lower = 1.2, .upper = kInfinity});
+    return mixed;
+}
+
+Mixed negated(Mixed mixed)
+{
+    std::ranges::transform(mixed.linear, mixed.linear.begin(), std::negate());
+    std::ranges::transform(mixed.squares, mixed.squares.begin(), std::negate());
+    mixed.sense = ObjectiveSense::Maximize;
+    return mixed;
 }
 
 Model built(const Mixed &mixed)

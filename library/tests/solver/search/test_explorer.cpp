@@ -110,6 +110,8 @@ class Interrupting final : public biyos::tree::Explorer
 
     void accept(const biyos::tree::Node &node) override { explorer_.accept(node); }
 
+    void hold(const biyos::tree::Node &node) override { explorer_.hold(node); }
+
     std::span<const biyos::tree::Branch> split(const biyos::tree::Node &node,
                                                const biyos::tree::Box &box,
                                                const biyos::tree::Bounds &bounds) override

@@ -10,6 +10,7 @@
 #include "core/options/options.hpp"
 #include "core/stopping/convergence/optgap.hpp"
 #include "core/stopping/stopping.hpp"
+#include "core/text/text.hpp"
 #include "core/timing/clock.hpp"
 #include "edges.hpp"
 #include "mixed.hpp"
@@ -35,6 +36,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -57,12 +59,17 @@ using biyos::Request;
 using biyos::ResultStatus;
 using biyos::TerminationStatus;
 using biyos::solver::Result;
+using biyos::test::bent;
 using biyos::test::binary;
 using biyos::test::bowl;
 using biyos::test::built;
 using biyos::test::continuous;
 using biyos::test::integer;
+using biyos::test::kSlide;
 using biyos::test::Mixed;
+using biyos::test::negated;
+using biyos::test::sliding;
+using biyos::test::stepped;
 
 constexpr Real kNear = 1e-5;
 constexpr Real kLimit = 60.0;
@@ -72,6 +79,8 @@ constexpr biyos::Offset kPoints = 512;
 constexpr int kEarly = 5;
 constexpr int kProved = 18;
 constexpr int kFew = 500;
+constexpr std::string_view kTraded =
+    "a better point within the gap tolerance fails the convergence tests";
 
 struct Known
 {
@@ -438,6 +447,22 @@ class IntegerTest : public testing::Test
         return [this](const Event &event) { nodes.push_back(text_of(event)); };
     }
 
+    biyos::Hook keep_traded()
+    {
+        return [this](const Event &event)
+        {
+            if (event.text == kTraded)
+            {
+                traded.push_back(event.fields);
+            }
+        };
+    }
+
+    biyos::Hook keep_solutions()
+    {
+        return [this](const Event &event) { solutions.push_back(event.fields.front().value); };
+    }
+
     static std::string text_of(const Event &event)
     {
         std::string text;
@@ -537,6 +562,8 @@ class IntegerTest : public testing::Test
     biyos::FakeClock &clock;
     biyos::Env env;
     std::vector<std::string> nodes;
+    std::vector<std::string> solutions;
+    std::vector<std::vector<biyos::Field>> traded;
     int readings = 0;
 };
 
@@ -950,6 +977,98 @@ TEST_F(IntegerTest, Unclaimed)
     expect_ending(result, {.status = TerminationStatus::NodeLimit, .claim = Claim::None});
     expect_found(result, mixed);
     EXPECT_EQ(result.dual, ResultStatus::Unknown);
+}
+
+TEST_F(IntegerTest, Claimed)
+{
+    for (const Mixed &mixed : {bent(), negated(bent())})
+    {
+        const Result result = solve(mixed);
+        expect_ending(result, kLocal);
+        expect_found(result, mixed);
+        EXPECT_EQ(result.dual, ResultStatus::Feasible);
+        EXPECT_TRUE(identical(result.point.x[0], 1.0));
+        EXPECT_NEAR(result.point.x[1], 101.0, 4e-6);
+    }
+}
+
+TEST_F(IntegerTest, ClaimedProved)
+{
+    const Result result = solve(sliding());
+    expect_ending(result, kGlobal);
+    expect_bounded(result, ObjectiveSense::Minimize);
+    EXPECT_EQ(result.dual, ResultStatus::Feasible);
+}
+
+TEST_F(IntegerTest, Traded)
+{
+    env.events().add_hook(EventKind::Message, EventLevel::Info, keep_traded());
+    env.events().add_hook(EventKind::Solution, EventLevel::Info, keep_solutions());
+    for (const Mixed &mixed : {bent(), negated(bent())})
+    {
+        traded.clear();
+        solutions.clear();
+        const Result result = solve(mixed);
+        ASSERT_EQ(traded.size(), 1U);
+        ASSERT_EQ(traded[0].size(), 3U);
+        EXPECT_EQ(traded[0][0].value, biyos::text_of(result.objective));
+        ASSERT_EQ(solutions.size(), 2U);
+        EXPECT_EQ(traded[0][1].value, solutions[0]);
+        EXPECT_EQ(traded[0][0].value, solutions[1]);
+    }
+}
+
+TEST_F(IntegerTest, Untraded)
+{
+    env.events().add_hook(EventKind::Message, EventLevel::Info, keep_traded());
+    EXPECT_EQ(solve(bowl()).claim, Claim::Global);
+    env.options().set_double(Option::TreeGapAbs, 1e-6);
+    env.options().set_double(Option::TreeGapRel, 0.0);
+    EXPECT_EQ(solve(bent()).claim, Claim::None);
+    EXPECT_TRUE(traded.empty());
+}
+
+TEST_F(IntegerTest, Weaker)
+{
+    env.events().add_hook(EventKind::Message, EventLevel::Info, keep_traded());
+    env.options().set_double(Option::TreeGapAbs, 0.2);
+    env.options().set_double(Option::TreeGapRel, 0.0);
+    const Result wide = solve(stepped(sliding()));
+    expect_ending(wide, kGlobal);
+    EXPECT_EQ(wide.dual, ResultStatus::Feasible);
+    EXPECT_EQ(traded.size(), 1U);
+    env.options().set_double(Option::TreeGapAbs, wide.objective - wide.bound - 4e-6);
+    const Result narrow = solve(stepped(sliding()));
+    expect_ending(narrow, kGlobal);
+    EXPECT_EQ(narrow.nodes, wide.nodes);
+    EXPECT_EQ(narrow.dual, ResultStatus::Unknown);
+    EXPECT_EQ(traded.size(), 1U);
+}
+
+TEST_F(IntegerTest, Open)
+{
+    env.options().set_double(Option::TreeGapAbs, 0.5);
+    env.options().set_double(Option::TreeGapRel, 0.0);
+    for (const Mixed &mixed : {stepped(bent()), negated(stepped(bent()))})
+    {
+        const Result wide = solve(mixed);
+        expect_ending(wide, kLocal);
+        env.options().set_double(Option::TreeGapAbs, wide.report.checks[0].value - 2e-6);
+        const Result narrow = solve(mixed);
+        expect_ending(narrow, kLocal);
+        EXPECT_GT(narrow.nodes, wide.nodes);
+        EXPECT_EQ(narrow.dual, ResultStatus::Feasible);
+        env.options().set_double(Option::TreeGapAbs, 0.5);
+    }
+}
+
+TEST_F(IntegerTest, TradedFit)
+{
+    const Mixed mixed = sliding(kSlide, 0.03);
+    EXPECT_EQ(solve(mixed).fit, Fit::Exact);
+    env.options().set_double(Option::TreeGapAbs, 0.0);
+    env.options().set_double(Option::TreeGapRel, 0.0);
+    EXPECT_EQ(solve(mixed).fit, Fit::None);
 }
 
 TEST_F(IntegerTest, Unconverged)

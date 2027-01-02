@@ -17,7 +17,7 @@ Every event has a kind, a level, the module that sent it, a text and fields. A f
 | [Iteration](#sec-sent-iterations) | info | `ipm` | an iteration of the interior point method |
 | [Iteration](#sec-sent-passes) | info | `propagate` | a pass of bound propagation |
 | [Node](#sec-sent-nodes) | info | `tree` | a node a tree search solved |
-| [Solution](#sec-sent-solutions) | info | `solver` | a new incumbent of a tree search |
+| [Solution](#sec-sent-solutions) | info | `solver` | a new incumbent of a tree search, or the point returned in place of the last one |
 
 ### Messages {#sec-sent-messages}
 
@@ -51,6 +51,7 @@ A solve also sends these:
 | `solver` | warning | The bounds of the variables leave one point, and a convergence test fails there although no constraint is off by a finite amount. The text is `the only point left cannot be judged`. |
 | `solver` | warning | A solve without a tree search ends at a point that crosses bounds, or misses equality constraints, within their tolerances, and the convergence tests hold there only when [what this gains in the objective](#sec-sent-crossed) is left out. The text is `the convergence tests leave out the gain from bounds missed within tolerance`. The fields are `gain`, the sum of each distance times its multiplier, and `tol`, what the tolerances of the test `gap` allow. Under `gap`, `gain` can be below `tol`, since the test adds the rest of the gap to it. |
 | `solver` | info | The method ends without a claim after it met a point so large that the rounding of a linear or quadratic constraint there exceeds the tolerance, so the solve begins again at 0, as [Variables](#sec-capi-variables) describes. A solve sends it once at most, a tree search never. The text is `the solve finds no answer and meets points too large to judge, so it starts again from the origin`. |
+| `solver` | info | A tree search has ended, the convergence tests failed at its incumbent, and its result returns a point where they held. The text is `a better point within the gap tolerance fails the convergence tests`. The fields are `objective`, that of the point returned, `best`, that of the incumbent, and `tol`, the largest distance between the two at which the point is returned. |
 | `linalg` | info | A factor or its solves need more storage than was set aside, and biyos makes room. The fields give the new sizes: `values`, `rows`, `stack`, `held` and `front` with the text `factor storage regrown`, `front`, `held` and `columns` with the text `solve workspace regrown`. |
 | `ipm` | warning | The interior point method starts on a model with a finite bound while `compltol_abs` or `compltol_rel` is zero. Its points stay strictly inside their bounds, so the complementarity test cannot pass. The text names the options at zero, such as `the complementarity test cannot pass with compltol_abs at zero`. The run goes on. |
 | `ipm` | info | A function of the model or a first derivative is not finite at the starting point, so each variable moves a little at random, as [Variables](#sec-capi-variables) describes. The text is `the model is not smooth at the start, so the start moves`. |
@@ -242,7 +243,7 @@ A node has the kind `BIYOS_EVTKND_NODE` and an empty text. A node dropped withou
 
 ### Solutions {#sec-sent-solutions}
 
-A solution has the kind `BIYOS_EVTKND_SOL` and an empty text. It comes before the event of the node that gave the point.
+A solution has the kind `BIYOS_EVTKND_SOL` and an empty text. One is sent for each new incumbent, before the event of the node that gave the point, and its objective is never worse than that of the one before. When the search has ended and its result returns [another point](#sec-capi-result) than the incumbent, one more is sent for that point. Its objective can be worse than that of the one before, by no more than `optgap_abs` or `optgap_rel` allow. The last solution of a search is always the point its result returns.
 
 | Field | Meaning |
 | --- | --- |

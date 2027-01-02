@@ -44,6 +44,7 @@ struct Evaluation
     bool proved;
     Real exact = -kInfinity;
     std::optional<Candidate> candidate;
+    std::optional<Candidate> claimed = std::nullopt;
 };
 
 struct Bounds
@@ -63,9 +64,17 @@ class Explorer
     virtual Depths depths(const Box &box) const = 0;
     virtual Evaluation evaluate(const Node &node, const Box &box, Real incumbent) = 0;
     virtual void accept(const Node &node) = 0;
+    virtual void hold(const Node &node) = 0;
     virtual std::span<const Branch> split(const Node &node,
                                           const Box &box,
                                           const Bounds &bounds) = 0;
+};
+
+struct Ending
+{
+    stopping::Report report;
+    stopping::Incumbent incumbent;
+    std::uint64_t source;
 };
 
 struct Result
@@ -73,6 +82,7 @@ struct Result
     stopping::Report report;
     stopping::Tree tree;
     std::optional<std::uint64_t> source;
+    std::optional<Ending> claimed = std::nullopt;
 };
 
 class Search
@@ -83,6 +93,12 @@ class Search
     Result run(Explorer &explorer, const Deadline &deadline, Timing timing);
 
   private:
+    struct Held
+    {
+        Real objective;
+        std::uint64_t source;
+    };
+
     const stopping::Report &decided(const Deadline &deadline, Timing timing);
     bool finished(const stopping::Report &report) const noexcept;
     Result ended();
@@ -91,6 +107,8 @@ class Search
     Index settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds);
     Index branch(Explorer &explorer, Index slot, const Bounds &bounds);
     bool offer(const std::optional<Candidate> &candidate, std::uint64_t id);
+    bool hold(const std::optional<Candidate> &claimed, std::uint64_t id);
+    std::optional<Ending> claimed(const stopping::Report &report) const;
     bool prunes(Real bound) const noexcept;
     void open(Index slot);
     void retire(Index slot, const Node &node);
@@ -109,6 +127,7 @@ class Search
     stopping::Tree tree_;
     Bounds closed_;
     std::optional<std::uint64_t> source_;
+    std::optional<Held> held_;
 };
 
 }

@@ -35,6 +35,7 @@ class Greedy final : public tree::Explorer
                               const tree::Box &box,
                               Real incumbent) override;
     void accept(const tree::Node &node) override;
+    void hold(const tree::Node &node) override;
     std::span<const tree::Branch> split(const tree::Node &node,
                                         const tree::Box &box,
                                         const tree::Bounds &bounds) override;

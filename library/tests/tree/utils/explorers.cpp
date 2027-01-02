@@ -21,12 +21,20 @@ using tree::Side;
 
 Evaluation bounded(Real bound, std::optional<Candidate> candidate)
 {
-    return {.outcome = Outcome::Bounded, .bound = bound, .proved = true, .candidate = candidate};
+    return {.outcome = Outcome::Bounded,
+            .bound = bound,
+            .proved = true,
+            .candidate = candidate,
+            .claimed = passing(candidate)};
 }
 
 Evaluation estimated(Real bound, std::optional<Candidate> candidate)
 {
-    return {.outcome = Outcome::Bounded, .bound = bound, .proved = false, .candidate = candidate};
+    return {.outcome = Outcome::Bounded,
+            .bound = bound,
+            .proved = false,
+            .candidate = candidate,
+            .claimed = passing(candidate)};
 }
 
 Evaluation infeasible(bool proved)
@@ -42,13 +50,25 @@ Evaluation unresolved(std::optional<Candidate> candidate)
     return {.outcome = Outcome::Unresolved,
             .bound = kInfinity,
             .proved = true,
-            .candidate = candidate};
+            .candidate = candidate,
+            .claimed = passing(candidate)};
 }
 
 Evaluation exact(Evaluation evaluation, Real bound)
 {
     evaluation.exact = bound;
     return evaluation;
+}
+
+Evaluation claimed(Evaluation evaluation, Real objective)
+{
+    evaluation.claimed = Candidate{.objective = objective, .converged = true};
+    return evaluation;
+}
+
+std::optional<Candidate> passing(std::optional<Candidate> candidate)
+{
+    return candidate && candidate->converged ? candidate : std::nullopt;
 }
 
 std::span<const Branch> Fork::split(Index column, Real upper, Real lower)
@@ -80,6 +100,11 @@ Evaluation Scripted::evaluate(const Node &node, const Box &, Real incumbent)
 void Scripted::accept(const Node &node)
 {
     seen_.accepted.push_back(node.id);
+}
+
+void Scripted::hold(const Node &node)
+{
+    seen_.held.push_back(node.id);
 }
 
 std::span<const Branch> Scripted::split(const Node &node, const Box &, const Bounds &bounds)
@@ -120,6 +145,8 @@ Evaluation Halving::evaluate(const Node &node, const Box &, Real)
 }
 
 void Halving::accept(const Node &) {}
+
+void Halving::hold(const Node &) {}
 
 std::span<const Branch> Halving::split(const Node &node, const Box &, const Bounds &)
 {

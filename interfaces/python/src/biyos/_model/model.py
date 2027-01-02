@@ -6210,9 +6210,9 @@ class Model(Held):
         The call evaluates the model, so it runs alone on it, and sends the
         span ``solve`` from module ``solver`` with an iteration event per
         iteration. A model with a binary or integer variable is solved by a
-        tree search, which also sends a node event per node and a solution
-        event per incumbent. An ``Env.interrupt`` stops it with
-        ``Termination.STOP``.
+        tree search, which also sends a node event per node, a solution event
+        per incumbent and one more when the point returned is not the last
+        incumbent. An ``Env.interrupt`` stops it with ``Termination.STOP``.
 
         Returns
         -------

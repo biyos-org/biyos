@@ -109,6 +109,8 @@ class Sampled final : public biyos::tree::Explorer
 
     void accept(const Node &) override {}
 
+    void hold(const Node &) override {}
+
     std::span<const Branch> split(const Node &node, const Box &, const Bounds &) override
     {
         if (node.depth == kLevels || engine_() % 8 == 0)
@@ -158,6 +160,8 @@ class Tightened final : public biyos::tree::Explorer
     }
 
     void accept(const Node &node) override { loose_.accept(node); }
+
+    void hold(const Node &node) override { loose_.hold(node); }
 
     std::span<const Branch> split(const Node &node, const Box &box, const Bounds &bounds) override
     {

@@ -9,6 +9,8 @@
 namespace biyos::test
 {
 
+inline constexpr Real kSlide = 8e-6;
+
 struct Mixed
 {
     struct Row
@@ -29,6 +31,10 @@ struct Mixed
 Variable integer(Real lower, Real upper) noexcept;
 Variable binary() noexcept;
 Mixed bowl();
+Mixed sliding(Real slide = kSlide, Real price = 1.0);
+Mixed bent();
+Mixed stepped(Mixed mixed);
+Mixed negated(Mixed mixed);
 Model built(const Mixed &mixed);
 Model relaxed(Model model, std::span<const Real> lower, std::span<const Real> upper);
 
