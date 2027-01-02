@@ -165,6 +165,19 @@ TEST_F(CorrectedTest, Kept)
     EXPECT_NEAR((*found)[1], 4.0, kClose);
 }
 
+TEST_F(CorrectedTest, Zero)
+{
+    for (const Real sign : {1.0, -1.0})
+    {
+        const Ray ray{
+            .rows = {sign, sign},
+            .jacobian = {1.0, 0.0},
+            .columns = {{.column = 0, .excess = -sign}},
+        };
+        EXPECT_EQ(corrected(ray), (Reals{0.0, sign}));
+    }
+}
+
 TEST_F(CorrectedTest, Nothing)
 {
     Ray ray = kPair;

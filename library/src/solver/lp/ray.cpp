@@ -113,15 +113,17 @@ std::vector<std::int8_t> signs_of(const Openings &openings, const Pattern &patte
     return signs;
 }
 
-std::vector<Real> moved(std::span<const Real> rows, std::span<const Real> steps)
+std::vector<Real> candidate_of(std::span<const Real> rows,
+                               std::span<const Real> steps,
+                               Real resolution)
 {
-    std::vector<Real> after(rows.size());
+    std::vector<Real> candidate(rows.size());
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
-        const Real growth = 1.0 + std::copysign(1.0, rows[i]) * steps[i];
-        after[i] = rows[i] * (std::max)(0.0, growth);
+        const Real share = 1.0 + std::copysign(1.0, rows[i]) * steps[i];
+        candidate[i] = share > resolution ? rows[i] * share : 0.0;
     }
-    return after;
+    return candidate;
 }
 
 }
@@ -151,7 +153,9 @@ std::optional<std::vector<Real>> corrected(const Openings &openings,
         return std::nullopt;
     }
     solver.solve(linalg::Part::All, system->side, timing);
-    return moved(openings.rows, system->side.column(0).subspan(open));
+    return candidate_of(openings.rows,
+                        system->side.column(0).subspan(open),
+                        shift_of(system->pattern, tolerances));
 }
 
 }
