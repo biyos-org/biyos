@@ -25,6 +25,12 @@ bool Fallback::excused() const noexcept
     return held() && outcome_->misses == stopping::Misses::Excused;
 }
 
+bool Fallback::yields(const Outcome &later, Claim claim) const noexcept
+{
+    const bool counted = excused() && later.misses == stopping::Misses::Counted;
+    return claim >= claim_ || (counted && claim != Claim::None);
+}
+
 Claim Fallback::claim() const noexcept
 {
     return claim_;
