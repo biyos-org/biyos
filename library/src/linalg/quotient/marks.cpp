@@ -16,14 +16,4 @@ void Marks::renew() noexcept
     ++current_;
 }
 
-void Marks::set(Index node) noexcept
-{
-    stamps_[to_size(node)] = current_;
-}
-
-bool Marks::has(Index node) const noexcept
-{
-    return stamps_[to_size(node)] == current_;
-}
-
 }

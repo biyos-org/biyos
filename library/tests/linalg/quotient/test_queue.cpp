@@ -76,3 +76,19 @@ TEST(QueueTest, Lift)
     queue.remove(0);
     EXPECT_EQ(drained(queue), (std::vector<Index>{6, 4, 5, 2, 1, 3}));
 }
+
+TEST(QueueTest, Move)
+{
+    Queue queue;
+    queue.prepare(7);
+    for (Index node = 0; node < 7; ++node)
+    {
+        queue.push(node, node);
+    }
+    queue.move(0, 4);
+    queue.move(5, 1);
+    queue.move(6, 0);
+    queue.move(2, 2);
+    EXPECT_EQ(queue.front(), 6);
+    EXPECT_EQ(drained(queue), (std::vector<Index>{6, 1, 5, 2, 3, 0, 4}));
+}

@@ -20,4 +20,14 @@ class Marks
     std::vector<Offset> stamps_;
 };
 
+inline void Marks::set(Index node) noexcept
+{
+    stamps_[to_size(node)] = current_;
+}
+
+inline bool Marks::has(Index node) const noexcept
+{
+    return stamps_[to_size(node)] == current_;
+}
+
 }

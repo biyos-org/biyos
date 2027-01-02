@@ -358,10 +358,12 @@ add_library(biyos_internal ${internal_kind}
     linalg/product/product.cpp
     linalg/product/widths.cpp
     linalg/quotient/elimination.cpp
+    linalg/quotient/estimates.cpp
     linalg/quotient/graph.cpp
     linalg/quotient/marks.cpp
     linalg/quotient/queue.cpp
     linalg/quotient/twins.cpp
+    linalg/quotient/watches.cpp
     linalg/refine/classic.cpp
     linalg/refine/none.cpp
     linalg/refine/refine.cpp

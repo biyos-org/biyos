@@ -9,13 +9,6 @@
 namespace biyos::linalg::quotient
 {
 
-namespace
-{
-
-constexpr Index kNone = -1;
-
-}
-
 void Twins::prepare(Index size)
 {
     same_.prepare(size);
