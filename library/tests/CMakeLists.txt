@@ -395,11 +395,13 @@ biyos_add_test(test_linalg
     linalg/lu/utils/growth.cpp
     linalg/lu/utils/state.cpp
     linalg/numeric/test_budget.cpp
+    linalg/numeric/test_cut.cpp
     linalg/numeric/test_entries.cpp
     linalg/numeric/test_residue.cpp
     linalg/numeric/test_split.cpp
     linalg/numeric/test_stack.cpp
     linalg/numeric/test_store.cpp
+    linalg/numeric/test_sweep.cpp
     linalg/numeric/test_tally.cpp
     linalg/numeric/test_work.cpp
     linalg/shelves/test_layout.cpp
@@ -442,6 +444,7 @@ biyos_add_test(test_linalg
     linalg/symbolic/test_symbolic.cpp
     linalg/vector/test_axpy.cpp
     linalg/vector/test_blend.cpp
+    linalg/vector/test_dot.cpp
     linalg/vector/test_norm.cpp
     linalg/utils/draws.cpp
     linalg/utils/elimination/elimination.cpp

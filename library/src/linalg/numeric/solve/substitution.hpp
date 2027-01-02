@@ -23,9 +23,6 @@ class Substitution
     void run(Part part, Tile<Real> block, const Timing &timing);
 
   private:
-    void lower(Tile<Real> block, const Timing &timing);
-    void upper(Tile<Real> block, const Timing &timing);
-
     Factors factors_;
     std::span<const Real> scale_;
     Work &work_;

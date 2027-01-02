@@ -155,6 +155,7 @@ constexpr std::size_t kThreads[] = {2, 8};
 constexpr Index kBranches = 64;
 constexpr Index kBlock = 40;
 constexpr Index kBroad = 300;
+constexpr Index kTrunk = 100;
 constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 constexpr Index kTwigs = 8;
 constexpr Index kStem = 2;
@@ -841,7 +842,7 @@ TEST_F(MultifrontalTest, Regrown)
     const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
-    ASSERT_EQ(events_.size(), 3U);
+    ASSERT_EQ(events_.size(), 2U);
     expect_regrown(events_[0], {"5", "5", "4", "0", "2"});
     expect_regrown(events_[1], {"9", "9", "8", "0", "2"});
 }
@@ -894,11 +895,20 @@ TEST_F(MultifrontalTest, Widened)
     const Matrix a = delaying();
     const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
     expect_solved(*solver, a);
-    ASSERT_EQ(events_.size(), 4U);
-    expect_widened(events_[2], {"2", "3", "1"});
-    expect_widened(events_[3], {"2", "3", std::to_string(LinearSolver::kPanel)});
+    ASSERT_EQ(events_.size(), 3U);
+    expect_widened(events_[2], {"2", "0", std::to_string(LinearSolver::kPanel)});
     EXPECT_EQ(solver->factor(a.values(), timing_).claim, Report::Claim::Exact);
-    EXPECT_EQ(events_.size(), 4U);
+    EXPECT_EQ(events_.size(), 3U);
+}
+
+TEST_F(MultifrontalTest, Taller)
+{
+    record();
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
+    const Report &report = factored(*solver, chained(kShort));
+    EXPECT_GT(report.delayed, 0);
+    ASSERT_FALSE(events_.empty());
+    expect_widened(events_.back(), {std::to_string(report.statistics.front), "0", "1"});
 }
 
 TEST_F(MultifrontalTest, Wider)
@@ -918,6 +928,17 @@ TEST_F(MultifrontalTest, Wider)
     EXPECT_EQ(bits_of(solved(*solver, Part::All, b)), bits_of(x));
     EXPECT_EQ(events_.size(), 1U);
     EXPECT_EQ(bits_of(solved(*twin, Part::All, b)), bits_of(x));
+}
+
+TEST_F(MultifrontalTest, Parted)
+{
+    record();
+    const Matrix a = twigs(kBranches, kBlock, kTrunk, 0);
+    const auto solver = made({.costs = kUnmerged});
+    expect_solved(*solver, a);
+    expect_parts(*solver, a);
+    ASSERT_EQ(events_.size(), 1U);
+    expect_widened(events_[0], {"140", "1600", std::to_string(LinearSolver::kPanel)});
 }
 
 TEST_F(MultifrontalTest, Early)

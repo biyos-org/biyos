@@ -9,6 +9,7 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
+#include "linalg/numeric/solve/cut.hpp"
 #include "linalg/numeric/solve/substitution.hpp"
 #include "linalg/numeric/solve/sweep.hpp"
 #include "linalg/numeric/solve/work.hpp"
@@ -115,6 +116,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     references_.assign(to_size(n), 0.0);
     tree_.emplace(symbolic::analyse(pattern, order_of(pattern, hints, timing), symbolic_, timing));
     children_.emplace(symbolic::parents_of(tree_->nodes));
+    cut_.emplace(tree_->nodes, *children_);
     entries_ = numeric::Entries(pattern, *tree_);
     if (!hinted_)
     {
@@ -130,7 +132,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
         climb_.reset();
     }
     census_.reserve(n, to_index(tree_->nodes.size()));
-    const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
+    const numeric::Extent extent = work_.place(tree_->nodes, *cut_);
     width_ = 1;
     work_.reserve(n, padded(extent, tree_->slack, shelves_.front()), width_);
     report.statistics = tree_->statistics;
@@ -192,9 +194,7 @@ void Multifrontal::do_solve(Part part, Tile<Real> block, Timing timing)
 
 numeric::Substitution Multifrontal::substitution() noexcept
 {
-    const numeric::Factors factors{.tree = *tree_,
-                                   .children = *children_,
-                                   .store = shelves_.store()};
+    const numeric::Factors factors{.store = shelves_.store(), .cut = *cut_};
     return {factors, *bricks_.kernel, scale_.d, work_};
 }
 

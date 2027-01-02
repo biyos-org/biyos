@@ -19,6 +19,24 @@ namespace biyos::linalg::numeric
 namespace
 {
 
+Passes passes_of(Part part) noexcept
+{
+    switch (part)
+    {
+    case Part::All:
+        return {.lower = true, .diagonal = true, .upper = true};
+    case Part::Lower:
+        return {.lower = true};
+    case Part::Diagonal:
+        return {.diagonal = true};
+    case Part::Upper:
+        return {.upper = true};
+    case Part::DiagonalUpper:
+        return {.diagonal = true, .upper = true};
+    }
+    return {};
+}
+
 void multiply(Tile<Real> block, std::span<const Real> scale)
 {
     for (Index c = 0; c < block.columns(); ++c)
@@ -43,7 +61,7 @@ Substitution::Substitution(const Factors &factors,
 
 void Substitution::fit(Index width, Stream stream)
 {
-    const Extent extent = extent_of(factors_.store, factors_.children);
+    const Extent extent = work_.place(factors_.store, factors_.cut);
     if (work_.grow(extent, width))
     {
         announce(stream, Regrowth{.extent = extent, .columns = width});
@@ -52,39 +70,16 @@ void Substitution::fit(Index width, Stream stream)
 
 void Substitution::run(Part part, Tile<Real> block, const Timing &timing)
 {
-    switch (part)
+    const Passes passes = passes_of(part);
+    if (passes.lower)
     {
-    case Part::All:
-        lower(block, timing);
-        sweep_.divide(block, timing);
-        upper(block, timing);
-        return;
-    case Part::Lower:
-        lower(block, timing);
-        return;
-    case Part::Diagonal:
-        sweep_.divide(block, timing);
-        return;
-    case Part::Upper:
-        upper(block, timing);
-        return;
-    case Part::DiagonalUpper:
-        sweep_.divide(block, timing);
-        upper(block, timing);
-        return;
+        multiply(block, scale_);
     }
-}
-
-void Substitution::lower(Tile<Real> block, const Timing &timing)
-{
-    multiply(block, scale_);
-    sweep_.forward(block, timing);
-}
-
-void Substitution::upper(Tile<Real> block, const Timing &timing)
-{
-    sweep_.backward(block, timing);
-    multiply(block, scale_);
+    sweep_.run(block, passes, timing);
+    if (passes.upper)
+    {
+        multiply(block, scale_);
+    }
 }
 
 }

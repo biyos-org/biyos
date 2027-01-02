@@ -13,7 +13,6 @@
 namespace biyos::linalg
 {
 
-constexpr Index kTile = 64;
 constexpr Index kWide = 256;
 constexpr std::size_t kStrips = 4;
 

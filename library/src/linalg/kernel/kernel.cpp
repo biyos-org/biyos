@@ -24,20 +24,31 @@ namespace
     throw Error(ErrorKind::InvalidArgument, "kernel", std::string(operation) + ": " + reason);
 }
 
-template <typename T> void match(std::string_view operation, std::string_view what, T have, T want)
+template <typename T>
+[[noreturn]] void refuse_size(std::string_view operation,
+                              std::string_view what,
+                              T have,
+                              std::string_view relation,
+                              T want)
+{
+    refuse(operation,
+           std::string(what) + " are " + text_of(have) + std::string(relation) + text_of(want));
+}
+
+template <typename T>
+inline void match(std::string_view operation, std::string_view what, T have, T want)
 {
     if (have != want)
     {
-        refuse(operation, std::string(what) + " are " + text_of(have) + ", not " + text_of(want));
+        refuse_size(operation, what, have, ", not ", want);
     }
 }
 
-void at_least(std::string_view operation, std::string_view what, Index have, Index least)
+inline void at_least(std::string_view operation, std::string_view what, Index have, Index least)
 {
     if (have < least)
     {
-        refuse(operation,
-               std::string(what) + " are " + text_of(have) + ", below " + text_of(least));
+        refuse_size(operation, what, have, ", below ", least);
     }
 }
 
