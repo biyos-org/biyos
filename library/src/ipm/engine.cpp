@@ -298,7 +298,7 @@ bool Engine::reopened()
     }
     Outcome today = found();
     const Claim claim = closing ? appraised(today) : Claim::None;
-    const bool here = closing && claim >= fallback_.claim();
+    const bool here = closing && fallback_.yields(today, claim);
     least_ = gap_of(whole_);
     if (fallback_.held())
     {
@@ -382,11 +382,12 @@ bool Engine::reached() const
 bool Engine::matched()
 {
     fill(*closer_);
-    if (appraised(*closer_) >= fallback_.claim())
+    const Claim claim = appraised(*closer_);
+    if (claim >= fallback_.claim())
     {
         return true;
     }
-    if (fallback_.excused())
+    if (fallback_.yields(*closer_, claim))
     {
         fallback_.swap(*closer_);
         fallback_.allow(2 * iteration_);
@@ -418,7 +419,7 @@ void Engine::improve()
     fill(*closer_);
     closer_->misses = Misses::Excused;
     policy_.recheck(excused, closer_->report);
-    if (appraised(*closer_) < fallback_.claim())
+    if (!fallback_.yields(*closer_, appraised(*closer_)))
     {
         return;
     }
@@ -1202,7 +1203,7 @@ Outcome Engine::outcome()
                  .stuck = std::move(stuck_)};
     last.report.status = status();
     last.report.claim = claim();
-    if (fallback_.held() && appraised(last) < fallback_.claim())
+    if (fallback_.held() && !fallback_.yields(last, appraised(last)))
     {
         return fallback_.take(last.report, iteration_);
     }

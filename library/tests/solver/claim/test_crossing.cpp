@@ -41,6 +41,7 @@ using biyos::Env;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
@@ -199,6 +200,70 @@ Row between(Real first, Real second, Real lower, Real upper)
             .upper = upper};
 }
 
+Known steep()
+{
+    const Equilibrium problem{
+        .variables = {continuous(-kInfinity, kInfinity), continuous(-kInfinity, kInfinity)},
+        .objective = {.constant = 1.0,
+                      .linear = {{.variable = 0, .coefficient = 1.0},
+                                 {.variable = 1, .coefficient = -2.0}},
+                      .quadratic = {{.row = 1, .column = 1, .coefficient = 1.0}}},
+        .relations = {{.function = {.linear = {{.variable = 0, .coefficient = 0.1}}},
+                       .multiplier = {.constant = -100.0,
+                                      .linear = {{.variable = 1, .coefficient = 200.0}}}}}};
+    return {.model = model_of(problem), .optimum = 0.0};
+}
+
+Model widened(const Equilibrium &problem, Index row, Real relative)
+{
+    Model model = model_of(problem);
+    model.set_tolerances(Family::Constraint,
+                         std::array{row},
+                         std::array{0.0},
+                         std::array{relative});
+    return model;
+}
+
+Model fixed()
+{
+    constexpr Real kFixed = -165.76891686496708;
+    Equilibrium problem{
+        .variables = {continuous(-1.0, 0.0), continuous(0.0, 1.0), continuous(kFixed, kFixed)},
+        .objective = {
+            .linear = {{.variable = 0, .coefficient = -1.0}, {.variable = 1, .coefficient = 4.0}}}};
+    problem.rows = {
+        {.function = {.linear = {{.variable = 0, .coefficient = -0.01},
+                                 {.variable = 2, .coefficient = -0.0402}}},
+         .lower = 6.66782,
+         .upper = 6.67},
+        {.function = {.linear = {{.variable = 1, .coefficient = -1.0},
+                                 {.variable = 2, .coefficient = 8034.220167}}},
+         .lower = -kInfinity,
+         .upper = -1331823.975},
+    };
+    return widened(problem, 0, 8e-4);
+}
+
+Model chained()
+{
+    Equilibrium problem{.variables = {continuous(-kInfinity, 0.34),
+                                      continuous(-kInfinity, 1.0),
+                                      continuous(-kInfinity, 0.0),
+                                      continuous(-kInfinity, 0.1979277)},
+                        .objective = {.linear = {{.variable = 2, .coefficient = 1.0}}}};
+    problem.rows = {
+        {.function = {.linear = {{.variable = 0, .coefficient = -200.0},
+                                 {.variable = 1, .coefficient = 33000.0},
+                                 {.variable = 2, .coefficient = 1.0}}},
+         .lower = 11.0},
+        between(-1132.94, 40.0, -kInfinity, -380.693),
+        {.function = {.linear = {{.variable = 0, .coefficient = -17.3008},
+                                 {.variable = 3, .coefficient = 282.9015}}},
+         .lower = 50.17913},
+    };
+    return widened(problem, 2, 2e-6);
+}
+
 Model distant()
 {
     Equilibrium problem{
@@ -316,6 +381,11 @@ TEST_F(CrossingTest, Pinched)
     expect_reached(pinched());
 }
 
+TEST_F(CrossingTest, Steep)
+{
+    expect_reached(steep());
+}
+
 TEST_F(CrossingTest, Interrupted)
 {
     for (const int preset : kPresets)
@@ -368,6 +438,24 @@ TEST_F(CrossingTest, Pinned)
         EXPECT_GE(result.claim, Claim::Local);
     }
     EXPECT_EQ(gains.size(), 1U);
+}
+
+TEST_F(CrossingTest, Bounded)
+{
+    const Tolerances tolerances(Lookup(env.options()));
+    env.options().set_bool(Option::Presolve, true);
+    for (const Model &model : {fixed(), chained()})
+    {
+        for (const int preset : kPresets)
+        {
+            SCOPED_TRACE(preset);
+            env.options().set_int(Option::Stopping, preset);
+            const Result result = solve(model);
+            EXPECT_GE(result.claim, Claim::Local);
+            EXPECT_GE(result.objective, result.bound - threshold_of(1.0, tolerances.gap()));
+        }
+    }
+    EXPECT_TRUE(gains.empty());
 }
 
 TEST_F(CrossingTest, Vacant)

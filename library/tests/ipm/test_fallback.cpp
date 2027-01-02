@@ -21,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <functional>
@@ -216,6 +217,48 @@ class Proving final : public Watching
     std::ptrdiff_t after_;
 };
 
+class Doubting final : public Watching
+{
+  public:
+    Claim appraise(const Outcome &outcome) override
+    {
+        const bool excused = outcome.misses == Misses::Excused;
+        closed += excused ? 0 : 1;
+        return excused ? Claim::Local : Claim::None;
+    }
+
+    int closed = 0;
+};
+
+struct Choice
+{
+    Misses held = Misses::Counted;
+    Misses later = Misses::Counted;
+    Claim sought = Claim::None;
+    Claim claim = Claim::None;
+    bool yields = false;
+};
+
+constexpr std::array kChoices{
+    Choice{.held = Misses::Excused, .sought = Claim::Global, .claim = Claim::Local, .yields = true},
+    Choice{.held = Misses::Excused, .sought = Claim::Local, .claim = Claim::Local, .yields = true},
+    Choice{.held = Misses::Excused, .sought = Claim::Local, .claim = Claim::None, .yields = false},
+    Choice{.held = Misses::Excused, .sought = Claim::None, .claim = Claim::None, .yields = true},
+    Choice{.held = Misses::Excused,
+           .later = Misses::Excused,
+           .sought = Claim::Global,
+           .claim = Claim::Local,
+           .yields = false},
+    Choice{.held = Misses::Excused,
+           .later = Misses::Excused,
+           .sought = Claim::Local,
+           .claim = Claim::Local,
+           .yields = true},
+    Choice{.sought = Claim::Global, .claim = Claim::Local, .yields = false},
+    Choice{.sought = Claim::Local, .claim = Claim::Global, .yields = true},
+    Choice{.sought = Claim::None, .claim = Claim::None, .yields = true},
+};
+
 Row above(Reals linear, Real side)
 {
     return {.function = {.linear = std::move(linear), .quadratic = {}},
@@ -322,6 +365,22 @@ TEST_F(FallbackTest, Excused)
     EXPECT_TRUE(fallback.spent(12));
 }
 
+TEST_F(FallbackTest, Yields)
+{
+    for (std::size_t k = 0; k < kChoices.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Choice &choice = kChoices[k];
+        Outcome held = found_at(1.0, 4);
+        held.misses = choice.held;
+        Outcome later = found_at(2.0, 6);
+        later.misses = choice.later;
+        Fallback fallback;
+        fallback.hold(std::move(held), choice.sought, 8);
+        EXPECT_EQ(fallback.yields(later, choice.claim), choice.yields);
+    }
+}
+
 TEST_F(FallbackTest, Extended)
 {
     Fallback fallback;
@@ -416,6 +475,43 @@ TEST_F(FallbackTest, Returned)
     EXPECT_EQ(found.misses, Misses::Counted);
     EXPECT_LT(referee.seen.front(), 0.0);
     EXPECT_EQ(std::ranges::count(referee.seen, referee.seen.front()), 2);
+}
+
+TEST_F(FallbackTest, Doubted)
+{
+    Quadratic problem = ray(kSteep);
+    for (const Stopping preset : {Stopping::Auto, Stopping::Gap})
+    {
+        Doubting referee;
+        const Outcome found = solve(problem, preset, &referee);
+        expect_local(found);
+        EXPECT_EQ(found.misses, Misses::Excused);
+        EXPECT_GT(referee.closed, 0);
+    }
+}
+
+TEST_F(FallbackTest, Lapsed)
+{
+    Quadratic problem = ray(1e3);
+    const Outcome first = solve(problem, Stopping::Kkt);
+    std::vector<Claim> claims(kTried, Claim::None);
+    claims.front() = Claim::Local;
+    Appraising referee(claims);
+    const Outcome found = solve(problem, Stopping::Auto, &referee);
+    expect_kept(found, first);
+    EXPECT_EQ(found.misses, Misses::Excused);
+    EXPECT_GT(referee.asked, 2);
+}
+
+TEST_F(FallbackTest, Claimless)
+{
+    Quadratic problem = ray(kSteep);
+    const Outcome closed = solve(problem, Stopping::Auto);
+    Appraising referee(std::vector<Claim>(kTried, Claim::None));
+    const Outcome found = solve(problem, Stopping::Auto, &referee);
+    EXPECT_EQ(found.misses, Misses::Counted);
+    EXPECT_EQ(found.iterate.x, closed.iterate.x);
+    EXPECT_EQ(found.iterations, closed.iterations);
 }
 
 TEST_F(FallbackTest, Sought)

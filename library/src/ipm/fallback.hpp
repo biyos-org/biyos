@@ -16,6 +16,7 @@ class Fallback
     bool held() const noexcept;
     bool spent(Index iteration) const noexcept;
     bool excused() const noexcept;
+    bool yields(const Outcome &later, Claim claim) const noexcept;
     Claim claim() const noexcept;
     const Iterate &iterate() const noexcept;
     void hold(Outcome outcome, Claim claim, Index limit) noexcept;
