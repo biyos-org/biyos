@@ -591,11 +591,26 @@ void refute(Report &report) noexcept
     }
 }
 
-void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
+namespace
+{
+
+Check certificate_at(Real support, const Tolerances &tolerances) noexcept
 {
     Record record;
     record.ray = Ray{.residual = 0.0, .support = support, .extent = 0.0, .magnitude = 1.0};
-    Check certificate = certificate_of(record, tolerances);
+    return certificate_of(record, tolerances);
+}
+
+}
+
+bool refutes(Real support, const Tolerances &tolerances) noexcept
+{
+    return certificate_at(support, tolerances).verdict == Verdict::Passed;
+}
+
+void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
+{
+    Check certificate = certificate_at(support, tolerances);
     const auto slot = std::ranges::find(report.checks, kCertificate, &Check::name);
     if (slot == report.checks.end() || certificate.verdict != Verdict::Passed)
     {

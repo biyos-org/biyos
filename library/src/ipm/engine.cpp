@@ -90,6 +90,11 @@ Claim Exit::appraise(const Outcome &outcome)
     return outcome.report.claim;
 }
 
+bool Exit::refutes(const Iterate &)
+{
+    return false;
+}
+
 Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
 {
     return {.solver = registry.select<LinearSolver>(lookup),

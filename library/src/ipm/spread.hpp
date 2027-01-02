@@ -19,6 +19,7 @@ class Spread final : public Exit
 
     Ruling judge(const Iterate &iterate) override;
     Claim appraise(const Outcome &outcome) override;
+    bool refutes(const Iterate &point) override;
     const Iterate &narrowed(const Iterate &iterate) noexcept;
 
   private:

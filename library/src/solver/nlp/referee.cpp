@@ -138,8 +138,12 @@ const Point &Referee::recover(const ipm::Iterate &iterate)
 
 const Point &Referee::recover(const ipm::Outcome &outcome)
 {
-    return has_ray(outcome.report) ? restore(certificate(outcome.iterate))
-                                   : recover(outcome.iterate);
+    return has_ray(outcome.report) ? witness(outcome.iterate) : recover(outcome.iterate);
+}
+
+const Point &Referee::witness(const ipm::Iterate &iterate)
+{
+    return restore(certificate(iterate));
 }
 
 const Point &Referee::restore(Point &point)

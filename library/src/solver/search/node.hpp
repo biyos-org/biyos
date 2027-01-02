@@ -83,6 +83,20 @@ class NodeSolve
         const Point *point = nullptr;
     };
 
+    class Judge final : public ipm::Exit
+    {
+      public:
+        Judge(NodeSolve &solve, nlp::Referee &referee, Timing timing);
+
+        ipm::Ruling judge(const ipm::Iterate &iterate) override;
+        bool refutes(const ipm::Iterate &iterate) override;
+
+      private:
+        NodeSolve &solve_;
+        nlp::Referee &referee_;
+        Timing timing_;
+    };
+
     struct Held
     {
         std::vector<Real> lower;

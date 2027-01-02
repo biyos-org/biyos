@@ -84,6 +84,7 @@ using biyos::stopping::pull_of;
 using biyos::stopping::Ray;
 using biyos::stopping::Record;
 using biyos::stopping::refute;
+using biyos::stopping::refutes;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
 using biyos::stopping::scaled_by;
@@ -997,6 +998,18 @@ TEST(SlacknessTest, Support)
     const Entry missed{.value = 2.0, .lower = 5.0, .upper = kInfinity, .own = own};
     EXPECT_EQ(support_of(missed, 3.0, tolerances), 3.0 * (3.0 - 2.5));
     EXPECT_EQ(support_of(missed, -3.0, tolerances), 0.0);
+}
+
+TEST(SlacknessTest, Refutes)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    EXPECT_TRUE(refutes(2.0, tolerances));
+    for (const Real support : {0.0, -1.0, kInfinity, std::nan("")})
+    {
+        SCOPED_TRACE(support);
+        EXPECT_FALSE(refutes(support, tolerances));
+    }
 }
 
 TEST(SlacknessTest, Loose)

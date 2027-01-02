@@ -73,6 +73,7 @@ class Exit
 
     virtual Ruling judge(const Iterate &iterate) = 0;
     virtual Claim appraise(const Outcome &outcome);
+    virtual bool refutes(const Iterate &point);
 };
 
 struct Span

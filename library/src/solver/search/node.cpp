@@ -193,6 +193,23 @@ NodeSolve::Run::Run(NodeSolve &solve, Timing timing)
 {
 }
 
+NodeSolve::Judge::Judge(NodeSolve &solve, nlp::Referee &referee, Timing timing)
+    : solve_(solve), referee_(referee), timing_(timing)
+{
+}
+
+ipm::Ruling NodeSolve::Judge::judge(const ipm::Iterate &iterate)
+{
+    return referee_.judge(iterate);
+}
+
+bool NodeSolve::Judge::refutes(const ipm::Iterate &iterate)
+{
+    const Point &point = referee_.witness(iterate);
+    const nlp::Bound::Node node = subject_of(solve_.back_.view(), point);
+    return solve_.bound_.refutation(node, timing_).has_value();
+}
+
 NodeResult NodeSolve::solve(const tree::Box &box, const Deadline &deadline, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "node");
@@ -293,10 +310,11 @@ ipm::Outcome NodeSolve::solved(std::span<const Real> lower,
     run_.reset();
     map(lower, upper);
     Run &run = run_.emplace(*this, timing);
+    Judge judge(*this, run.referee, timing);
     const Attempt attempt{.form = run.form,
                           .problem = run.back,
                           .referee = run.referee,
-                          .exit = run.referee,
+                          .exit = judge,
                           .policy = policies_.accept};
     ipm::Outcome outcome = outcome_of(attempt, root_, method_, deadline, timing);
     point_ = run.referee.recover(outcome);
