@@ -463,6 +463,54 @@ TEST_F(FbbtTest, EmptyRow)
     EXPECT_TRUE(tighten(model, box).empty);
 }
 
+TEST_F(FbbtTest, IdleRows)
+{
+    Model model = pair(continuous(0.0, 1.0), continuous(0.0, 1.0));
+    add_row(model, sum_of(model, 1.0, 1.0), -0.5, 1.5);
+    add_row(model, sum_of(model, 1.0, -1.0), 0.25, kInfinity);
+    add_row(model, sum_of(model, -1.0, 1.0), -2.0, kInfinity);
+    Box box = box_of(model);
+    EXPECT_EQ(tighten(model, box).passes, 2);
+    EXPECT_NEAR(box.lower[0], 0.25, kNear);
+    EXPECT_NEAR(box.upper[1], 0.75, kNear);
+    EXPECT_EQ(field_of(iterations_.at(0), "moved"), "2");
+    EXPECT_EQ(field_of(iterations_.at(0), "rows"), "1");
+}
+
+TEST_F(FbbtTest, Constant)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 1.0)});
+    const Index row = add_function(model, 1.0, {{.variable = 0, .coefficient = 1.0}}, {});
+    add_row(model, row, -kInfinity, 1.5);
+    Box box = box_of(model);
+    tighten(model, box);
+    EXPECT_NEAR(box.upper[0], 0.5, kNear);
+}
+
+TEST_F(FbbtTest, EmptiedColumn)
+{
+    const Variable free = continuous(-kInfinity, kInfinity);
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 2.0), free, free});
+    const Index parabola = add_function(model,
+                                        0.0,
+                                        {{.variable = 0, .coefficient = 1.0}},
+                                        {{.row = 0, .column = 0, .coefficient = -1.0}});
+    const Index plane = add_function(model,
+                                     0.0,
+                                     {{.variable = 0, .coefficient = 1.0},
+                                      {.variable = 1, .coefficient = 1.0},
+                                      {.variable = 2, .coefficient = 1.0}},
+                                     {});
+    add_row(model, parabola, 1.5, 1.5);
+    add_row(model, plane, -kInfinity, 1.0);
+    Box box = box_of(model);
+    EXPECT_TRUE(tighten(model, box).empty);
+    ASSERT_EQ(messages_.size(), 1U);
+    EXPECT_EQ(messages_[0].text, "constraint 1 proves the box empty");
+}
+
 TEST_F(FbbtTest, Fixed)
 {
     Model model = pair(continuous(2.0, 2.0), continuous(-10.0, 10.0));

@@ -210,10 +210,16 @@ void Sweep::narrow(Index position, Step &step)
     const std::size_t size = gather(row);
     const Real constant = model_.constant(row.function);
     const std::span<const Real> weights = std::span<const Real>(weights_).first(size);
+    const Interval sides = sides_[to_size(position)];
     const narrowing::Terms terms{.values = std::span(values_).first(size),
                                  .suffixes = std::span(suffixes_).first(size)};
+    if (narrowing::idle(sides, constant, weights, terms.values))
+    {
+        return;
+    }
+    ++step.rows;
     const Interval total = enclosure(constant, weights, terms.values);
-    const Interval met = meet(total, sides_[to_size(position)]);
+    const Interval met = meet(total, sides);
     if (met.is_empty())
     {
         step.proof = Proof{.family = Family::Constraint, .index = row.constraint};
@@ -223,7 +229,6 @@ void Sweep::narrow(Index position, Step &step)
     {
         return;
     }
-    ++step.rows;
     narrowing::sum(met, constant, weights, terms);
     if (size > 0 && values_[0].is_empty())
     {
