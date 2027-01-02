@@ -104,7 +104,7 @@ class Shelves
     std::vector<numeric::Outcome> outcomes_;
     Index size_ = 0;
     Index nodes_ = 0;
-    bool task_lanes_ = false;
+    bool dedicated_ = false;
     bool ready_ = false;
 };
 

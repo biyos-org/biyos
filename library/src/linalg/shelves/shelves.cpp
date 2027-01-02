@@ -80,7 +80,7 @@ void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
     lanes_.clear();
     const std::size_t tasks = to_size(split_.tasks());
     const std::size_t lanes = (std::max)((std::min)(threads_.count, tasks), std::size_t{1});
-    task_lanes_ = lanes == tasks;
+    dedicated_ = lanes == tasks;
     for (std::size_t lane = 0; lane < lanes; ++lane)
     {
         lanes_.push_back({.pivoting = pivoting.fresh(), .scratch = {}, .stack = {}});
@@ -248,7 +248,7 @@ numeric::Quota Shelves::left_of(const numeric::Quota &quota) const noexcept
 
 Shelves::Lane &Shelves::lane_of(std::size_t task, std::size_t worker) noexcept
 {
-    return lanes_[task_lanes_ ? task : worker];
+    return lanes_[dedicated_ ? task : worker];
 }
 
 bool Shelves::unfinished() const noexcept
