@@ -119,11 +119,9 @@ bool settled(Interval ends) noexcept
     return !is_subnormal(ends.lower()) && !is_subnormal(ends.upper());
 }
 
-Interval ends_of(Interval left, Real right, Bound down, Bound up) noexcept
+Interval scaled(Interval left, Real right, Bound down, Bound up) noexcept
 {
-    const bool rising = right > 0.0;
-    const Real first = rising ? left.lower() : left.upper();
-    const Real last = rising ? left.upper() : left.lower();
+    const auto [first, last] = ends_of(left, right);
     return {down(first, right), up(last, right)};
 }
 
@@ -196,7 +194,7 @@ Interval operator*(Interval left, Real right) noexcept
     {
         return Interval::empty();
     }
-    const Interval ends = ends_of(left, right, product_down, product_up);
+    const Interval ends = scaled(left, right, product_down, product_up);
     return settled(ends) ? ends : point * left;
 }
 
@@ -228,7 +226,7 @@ Interval operator/(Interval left, Real right) noexcept
     {
         return Interval::empty();
     }
-    const Interval ends = ends_of(left, right, quotient_down, quotient_up);
+    const Interval ends = scaled(left, right, quotient_down, quotient_up);
     return settled(ends) ? ends : left / point;
 }
 

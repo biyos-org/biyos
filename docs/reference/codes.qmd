@@ -214,7 +214,7 @@ Unless the option `prop_tighten` is off, a solve starts with bound propagation (
 | --- | --- |
 | `pass` | The number of the pass, from 1. |
 | `moved` | The number of bounds that moved by more than their tolerance. |
-| `rows` | The number of constraints that narrowed the range of their terms. |
+| `rows` | The number of constraints read in full. A constraint that leaves room for every value of each of its terms is walked and not counted. |
 
 : Fields of a pass
 

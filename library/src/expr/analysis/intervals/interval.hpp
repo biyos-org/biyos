@@ -39,6 +39,18 @@ class Interval
 
 static_assert(sizeof(Interval) == 2 * sizeof(Real));
 
+struct Ends
+{
+    Real first;
+    Real last;
+};
+
+constexpr Ends ends_of(Interval value, Real factor) noexcept
+{
+    return factor > 0.0 ? Ends{.first = value.lower(), .last = value.upper()}
+                        : Ends{.first = value.upper(), .last = value.lower()};
+}
+
 bool is_finite(Interval value) noexcept;
 bool is_zero_point(Interval value) noexcept;
 Interval operator+(Interval left, Interval right) noexcept;
