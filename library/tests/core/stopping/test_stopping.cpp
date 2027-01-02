@@ -53,6 +53,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
 using biyos::stopping::add;
+using biyos::stopping::adopt_limits;
 using biyos::stopping::binds;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
@@ -579,6 +580,27 @@ TEST_F(PolicyTest, MergedInfeasible)
     const Report feasible = merged(decided(), engine);
     EXPECT_EQ(feasible.status, TerminationStatus::NotSolved);
     EXPECT_EQ(feasible.claim, Claim::None);
+}
+
+TEST_F(PolicyTest, Saddle)
+{
+    Report engine = decided();
+    engine.saddle = true;
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    const Report last = decided();
+    held();
+    const Report open = merged(decided(), engine);
+    EXPECT_TRUE(open.saddle);
+    EXPECT_EQ(open.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(open.claim, Claim::None);
+    adopt_limits(engine, last);
+    EXPECT_EQ(engine.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(engine.claim, Claim::None);
+    EXPECT_EQ(merged(decided(), engine).status, TerminationStatus::IterationLimit);
+    Report solved = decided();
+    adopt_limits(solved, last);
+    EXPECT_EQ(solved.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(solved.claim, Claim::Local);
 }
 
 TEST_F(PolicyTest, Detected)

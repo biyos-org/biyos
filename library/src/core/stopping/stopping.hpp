@@ -184,6 +184,7 @@ struct Report
     TerminationStatus status = TerminationStatus::NotSolved;
     Claim claim = Claim::None;
     std::vector<Check> checks;
+    bool saddle = false;
 };
 
 using Conclusion = void (*)(Report &report, const Record &record) noexcept;

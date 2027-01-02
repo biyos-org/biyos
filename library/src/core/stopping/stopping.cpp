@@ -163,7 +163,7 @@ void adopt(Report &report, const Report &from, bool (*taken)(const Check &) noex
 
 void conclude(Report &report) noexcept
 {
-    if (converged(report))
+    if (converged(report) && !report.saddle)
     {
         report.status = TerminationStatus::LocallySolved;
         report.claim = Claim::Local;
@@ -744,11 +744,16 @@ bool converged(const Report &report) noexcept
 void adopt_limits(Report &report, const Report &last)
 {
     adopt(report, last, limiting);
+    if (report.saddle)
+    {
+        conclude(report);
+    }
 }
 
 Report merged(Report recheck, const Report &engine)
 {
     adopt(recheck, engine, stops);
+    recheck.saddle = engine.saddle;
     conclude(recheck);
     if (recheck.status == engine.status)
     {
