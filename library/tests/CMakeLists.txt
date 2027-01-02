@@ -420,6 +420,7 @@ biyos_add_test(test_linalg
     linalg/product/test_product.cpp
     linalg/quotient/test_elimination.cpp
     linalg/quotient/test_estimates.cpp
+    linalg/quotient/test_externals.cpp
     linalg/quotient/test_graph.cpp
     linalg/quotient/test_groups.cpp
     linalg/quotient/test_marks.cpp

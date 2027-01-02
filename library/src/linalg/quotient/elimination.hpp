@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "linalg/quotient/estimates.hpp"
+#include "linalg/quotient/externals.hpp"
 #include "linalg/quotient/graph.hpp"
 #include "linalg/quotient/groups.hpp"
 #include "linalg/quotient/marks.hpp"
@@ -11,7 +12,6 @@
 #include "linalg/sparse/pattern.hpp"
 
 #include <span>
-#include <vector>
 
 namespace biyos::linalg::quotient
 {
@@ -52,7 +52,6 @@ class Elimination
     void revisit(Index element);
     void settle(Index pivot);
     void measure(Index pivot);
-    void subtract(Index node);
     void refresh(Index pivot, Index node);
     Tally prune(Index pivot, Index node);
     void rate(Index pivot, Index node, const Tally &tally);
@@ -70,9 +69,8 @@ class Elimination
     Twins twins_;
     Watches watches_;
     Estimates estimates_;
+    Externals externals_;
     Marks inside_;
-    Marks scanned_;
-    std::vector<Offset> external_;
     std::span<Index> order_;
     Index size_ = 0;
     Offset entries_ = 0;

@@ -359,6 +359,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/product/widths.cpp
     linalg/quotient/elimination.cpp
     linalg/quotient/estimates.cpp
+    linalg/quotient/externals.cpp
     linalg/quotient/graph.cpp
     linalg/quotient/groups.cpp
     linalg/quotient/marks.cpp

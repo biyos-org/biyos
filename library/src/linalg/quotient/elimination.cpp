@@ -39,9 +39,8 @@ void Elimination::prepare(Index size, Offset entries)
     twins_.prepare(size);
     watches_.prepare(size);
     estimates_.prepare(size);
+    externals_.prepare(size);
     inside_.prepare(size);
-    scanned_.prepare(size);
-    external_.assign(to_size(size), 0);
     size_ = size;
     entries_ = entries;
 }
@@ -277,7 +276,7 @@ void Elimination::settle(Index pivot)
 
 void Elimination::measure(Index pivot)
 {
-    scanned_.renew();
+    externals_.renew();
     for (const Index node : graph_.list(pivot))
     {
         if (estimates_.ragged(node))
@@ -285,27 +284,7 @@ void Elimination::measure(Index pivot)
             reads_ += to_offset(graph_.list(node).size());
             graph_.tidy(node);
         }
-        subtract(node);
-    }
-}
-
-void Elimination::subtract(Index node)
-{
-    const std::span<const Index> cells = graph_.list(node);
-    const std::span<const Index> elements = cells.subspan(to_size(graph_.adjacent(node)));
-    reads_ += to_offset(elements.size());
-    for (const Index element : elements)
-    {
-        if (graph_.state(element) != State::Element)
-        {
-            continue;
-        }
-        if (!scanned_.has(element))
-        {
-            scanned_.set(element);
-            external_[to_size(element)] = groups_.weight(element);
-        }
-        external_[to_size(element)] -= groups_.weight(node);
+        reads_ += externals_.subtract(graph_, groups_, node);
     }
 }
 
@@ -370,7 +349,7 @@ void Elimination::keep_element(std::span<Index> cells, Index element, Tally &tal
     {
         return;
     }
-    const Offset external = external_[to_size(element)];
+    const Offset external = externals_.of(element);
     cells[to_size(tally.kept)] = element;
     ++tally.kept;
     tally.external += external;
