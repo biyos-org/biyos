@@ -20,6 +20,11 @@ bool Fallback::spent(Index iteration) const noexcept
     return held() && iteration >= limit_;
 }
 
+Index Fallback::last() const noexcept
+{
+    return limit_;
+}
+
 bool Fallback::excused() const noexcept
 {
     return held() && outcome_->misses == stopping::Misses::Excused;

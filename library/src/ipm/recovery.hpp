@@ -52,7 +52,7 @@ class Recovery
              const Deadline &deadline,
              Timing timing);
 
-    Resumed run(const Entry &entry, Index first, const Target &target);
+    Resumed run(const Entry &entry, Span span, const Target &target);
     void recover(std::span<Real> x, std::span<Real> s);
     void multipliers(Iterate &outer);
 

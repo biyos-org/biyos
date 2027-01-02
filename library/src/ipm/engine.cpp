@@ -175,7 +175,7 @@ void Engine::search(bool going)
     }
 }
 
-Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
+Resumed Engine::resume(const Iterate &from, Real mu, Span span, Exit &exit)
 {
     note_exact();
     iterate_.x = from.x;
@@ -191,7 +191,8 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
     trouble_ = false;
     exit_ = &exit;
     exited_ = false;
-    iteration_ = first;
+    iteration_ = span.first;
+    last_ = span.last;
     search(opened());
     exit_ = nullptr;
     return {.last = iteration_, .exited = exited_, .status = status(), .claim = claim()};
@@ -444,9 +445,14 @@ bool Engine::halted() const noexcept
     return stopping::limit_of(*report_) != nullptr || stopping::detection_of(*report_) != nullptr;
 }
 
+Index Engine::last() const noexcept
+{
+    return fallback_.held() ? fallback_.last() : last_;
+}
+
 bool Engine::expired() const noexcept
 {
-    return fallback_.spent(iteration_) || halted();
+    return iteration_ >= last() || halted();
 }
 
 Outcome Engine::found() const
@@ -1014,7 +1020,8 @@ bool Engine::restored(std::string_view text)
                         .goal = {.globalization = *roles_.globalization,
                                  .theta = corner.theta,
                                  .mu = progress_.mu}};
-    const Resumed resumed = recovery_->run(entry, iteration_, target);
+    const Span span{.first = iteration_, .last = last()};
+    const Resumed resumed = recovery_->run(entry, span, target);
     debug(timing_.stream, "restoration ends");
     iteration_ = resumed.last;
     if (resumed.exited)

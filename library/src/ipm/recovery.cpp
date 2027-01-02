@@ -95,12 +95,12 @@ Recovery::Recovery(Inner inner,
 {
 }
 
-Resumed Recovery::run(const Entry &entry, Index first, const Target &target)
+Resumed Recovery::run(const Entry &entry, Span span, const Target &target)
 {
     form_.adopt(outer_);
     const Real mu = brick_.start(entry, start_);
     Return exit(brick_, target, x_, s_, timing_);
-    return engine_.resume(start_, mu, first, exit);
+    return engine_.resume(start_, mu, span, exit);
 }
 
 void Recovery::recover(std::span<Real> x, std::span<Real> s)

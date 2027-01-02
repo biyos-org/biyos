@@ -30,6 +30,7 @@
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -74,6 +75,12 @@ class Exit
     virtual Claim appraise(const Outcome &outcome);
 };
 
+struct Span
+{
+    Index first = 0;
+    Index last = (std::numeric_limits<Index>::max)();
+};
+
 struct Resumed
 {
     Index last = 0;
@@ -100,7 +107,7 @@ class Engine
     ~Engine();
 
     Outcome run(std::span<const Real> start, Index first, Exit *referee);
-    Resumed resume(const Iterate &from, Real mu, Index first, Exit &exit);
+    Resumed resume(const Iterate &from, Real mu, Span span, Exit &exit);
     const Iterate &iterate() const noexcept;
 
   private:
@@ -132,6 +139,7 @@ class Engine
     bool passed() const noexcept;
     bool closed(const stopping::Record &record) const noexcept;
     bool halted() const noexcept;
+    Index last() const noexcept;
     bool expired() const noexcept;
     bool admitted();
     bool ended();
@@ -251,6 +259,7 @@ class Engine
     std::string stuck_;
     Index iteration_ = 0;
     Index limit_ = 0;
+    Index last_ = Span{}.last;
     Length row_length_;
     bool affine_;
     bool exited_ = false;
