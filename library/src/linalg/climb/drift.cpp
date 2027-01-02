@@ -39,13 +39,17 @@ Tile<Real> Drift::repose(const Symmetric &matrix, std::span<const Real> scale)
     return tile_of(trial_);
 }
 
-Real Drift::measure(std::span<const Real> scale)
+void Drift::observe(std::span<const Real> scale)
 {
     const std::span<const Real> found = trial_.column(0);
     for (std::size_t i = 0; i < error_.size(); ++i)
     {
         error_[i] = found[i] / scale[i] - probe_[i];
     }
+}
+
+Real Drift::norm() const noexcept
+{
     return two_norm(error_);
 }
 

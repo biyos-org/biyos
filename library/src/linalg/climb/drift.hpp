@@ -19,7 +19,8 @@ class Drift
 
     Tile<Real> pose(const Symmetric &matrix, std::span<const Real> scale);
     Tile<Real> repose(const Symmetric &matrix, std::span<const Real> scale);
-    Real measure(std::span<const Real> scale);
+    void observe(std::span<const Real> scale);
+    Real norm() const noexcept;
     Real strain(const Symmetric &matrix, std::span<const Real> scale, Real largest);
     void remember() noexcept;
     void recall() noexcept;

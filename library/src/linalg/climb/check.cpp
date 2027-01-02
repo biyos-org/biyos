@@ -56,7 +56,8 @@ Real Check::measured(const Attempt &attempt)
     const numeric::Input &input = attempt.job.input;
     const Tile<Real> trial = drift_.pose(attempt.matrix, input.scale);
     attempt.substitution.run(Part::All, trial, attempt.timing);
-    return drift_.measure(input.scale);
+    drift_.observe(input.scale);
+    return drift_.norm();
 }
 
 bool Check::singular(const Attempt &attempt)
@@ -64,13 +65,13 @@ bool Check::singular(const Attempt &attempt)
     const numeric::Input &input = attempt.job.input;
     zeros_.clear();
     numeric::add_zeros(zeros_, attempt.shelves.store());
-    cleared(drift_.pose(attempt.matrix, input.scale), attempt);
-    cleared(drift_.repose(attempt.matrix, input.scale), attempt);
+    clear(drift_.pose(attempt.matrix, input.scale), attempt);
+    clear(drift_.repose(attempt.matrix, input.scale), attempt);
     const Real largest = infinity_norm(input.references);
     return drift_.strain(attempt.matrix, input.scale, largest) <= input.settings.small;
 }
 
-Real Check::cleared(Tile<Real> trial, const Attempt &attempt)
+void Check::clear(Tile<Real> trial, const Attempt &attempt)
 {
     attempt.substitution.run(Part::Lower, trial, attempt.timing);
     attempt.substitution.run(Part::Diagonal, trial, attempt.timing);
@@ -79,7 +80,7 @@ Real Check::cleared(Tile<Real> trial, const Attempt &attempt)
         trial.at(zero, 0) = 0.0;
     }
     attempt.substitution.run(Part::Upper, trial, attempt.timing);
-    return drift_.measure(attempt.job.input.scale);
+    drift_.observe(attempt.job.input.scale);
 }
 
 }

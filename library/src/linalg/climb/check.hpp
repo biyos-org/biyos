@@ -41,7 +41,7 @@ class Check
   private:
     Real measured(const Attempt &attempt);
     bool singular(const Attempt &attempt);
-    Real cleared(Tile<Real> trial, const Attempt &attempt);
+    void clear(Tile<Real> trial, const Attempt &attempt);
 
     Drift drift_;
     std::vector<Index> zeros_;
