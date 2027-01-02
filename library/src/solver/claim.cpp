@@ -90,12 +90,12 @@ void set_ray(Point &point, nlp::Problem &problem, std::span<const Real> rows)
     std::ranges::copy(slopes.first(point.bounds.size()), point.bounds.begin());
 }
 
-std::optional<Real> ray_of(nlp::Bound &bound,
+std::optional<Real> ray_of(nlp::Bound &dual,
                            const nlp::Bound::Node &node,
                            const Solved &solved,
                            Timing timing)
 {
-    const std::optional<nlp::Refutation> found = bound.refutation(node, timing);
+    const std::optional<nlp::Refutation> found = dual.refutation(node, timing);
     if (!found)
     {
         return std::nullopt;
@@ -252,13 +252,13 @@ std::optional<Real> Claimant::refuted(const Solved &solved)
 {
     const std::vector<relax::Sides> sides = sides_of(prover(), solved.point.rows);
     const nlp::Proved proved{.objective = false, .rows = sides};
-    nlp::Bound bound(solved.problem, model_, lookup_, proved, nlp::Region::Accepted);
+    nlp::Bound dual(solved.problem, model_, lookup_, proved, nlp::Region::Accepted);
     nlp::Bound::Node node = node_of(solved);
-    if (const std::optional<Real> support = ray_of(bound, node, solved, timing_))
+    if (const std::optional<Real> support = ray_of(dual, node, solved, timing_))
     {
         return support;
     }
-    const std::optional<nlp::Openings> openings = bound.openings(node, timing_);
+    const std::optional<nlp::Openings> openings = dual.openings(node, timing_);
     if (!openings)
     {
         return std::nullopt;
@@ -271,7 +271,7 @@ std::optional<Real> Claimant::refuted(const Solved &solved)
         return std::nullopt;
     }
     node.rows = *rows;
-    return ray_of(bound, node, solved, timing_);
+    return ray_of(dual, node, solved, timing_);
 }
 
 Real Claimant::bound_of(const Solved &solved)
@@ -285,8 +285,8 @@ Real Claimant::bound_of(const Solved &solved)
     const std::vector<relax::Sides> sides =
         alone ? std::vector<relax::Sides>(rows.size()) : sides_of(prover(), rows);
     const nlp::Proved proved{.objective = true, .rows = sides};
-    nlp::Bound bound(solved.problem, model_, lookup_, proved, nlp::Region::Exact);
-    const nlp::Estimate estimate = bound.estimate(node_of(solved), timing_);
+    nlp::Bound dual(solved.problem, model_, lookup_, proved, nlp::Region::Exact);
+    const nlp::Estimate estimate = dual.estimate(node_of(solved), timing_);
     return estimate.proved ? estimate.value : no_bound(solved);
 }
 
