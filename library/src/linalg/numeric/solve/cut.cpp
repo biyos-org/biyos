@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <iterator>
 #include <numeric>
 #include <span>
 #include <utility>
@@ -146,8 +145,13 @@ std::vector<Index> Grouping::packed(std::span<const Index> children, Offset leas
 std::vector<Index> Grouping::large_of(Index front) const
 {
     std::vector<Index> large;
-    const auto wide = [&](Index child) { return !small(child); };
-    std::ranges::copy_if(children_.of(front), std::back_inserter(large), wide);
+    for (const Index child : children_.of(front))
+    {
+        if (!small(child))
+        {
+            large.push_back(child);
+        }
+    }
     return large;
 }
 
