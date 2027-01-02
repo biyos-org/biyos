@@ -42,6 +42,7 @@ using biyos::linalg::Matrix;
 using biyos::linalg::Part;
 using biyos::linalg::Pattern;
 using biyos::linalg::Report;
+using biyos::linalg::Target;
 using biyos::test::allocated_bytes;
 using biyos::test::allocations;
 using biyos::test::assemble;
@@ -147,7 +148,8 @@ Trial widened(const Matrix &a, std::size_t successes)
     const Timing timing{env->stream(), tree};
     const Index size = a.pattern().size();
     const auto solver = env->registry().make<LinearSolver>("multifrontal", Lookup(env->options()));
-    solver->analyse(a.pattern(), {}, timing);
+    solver->analyse(a.pattern(), {.refined = true}, timing);
+    solver->aim(Target::Other);
     const Index delayed = solver->factor(a.values(), timing).delayed;
     const bool failed = exhausted(successes, [&] { solved(*solver, size, kWide, timing); });
     return {.failed = failed, .delayed = delayed, .x = solved(*solver, size, kWide, timing)};
@@ -285,4 +287,10 @@ TEST(AllocationTest, Retried)
 TEST(AllocationTest, Widened)
 {
     expect_retried(hub(kMany), widened);
+}
+
+TEST(AllocationTest, Corrected)
+{
+    const Star weak{.leaves = 400, .border = 20, .pivot = 4e-5, .corner = 1e-3};
+    expect_retried(stars(std::vector<Star>{weak}), widened);
 }
