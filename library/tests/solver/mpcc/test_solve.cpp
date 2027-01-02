@@ -211,6 +211,24 @@ Equilibrium tied()
             .relations = {between(0.0, kInfinity), pulling}};
 }
 
+Equilibrium torn()
+{
+    return {.variables = {continuous(0.0, kInfinity), continuous(0.0, kInfinity)},
+            .objective = variable(0),
+            .rows = {{.function = {.linear = {{.variable = 0, .coefficient = -2.0}},
+                                   .quadratic = {{.row = 0, .column = 0, .coefficient = 2.0},
+                                                 {.row = 1, .column = 1, .coefficient = -1.0},
+                                                 {.row = 0, .column = 1, .coefficient = -2.0}}},
+                      .lower = -2.0,
+                      .upper = -2.0},
+                     {.function = {.linear = {{.variable = 0, .coefficient = 2.0},
+                                              {.variable = 1, .coefficient = -1.0}},
+                                   .quadratic = {{.row = 0, .column = 0, .coefficient = -1.0},
+                                                 {.row = 0, .column = 1, .coefficient = 1.0}}},
+                      .lower = 2.0}},
+            .relations = {between(0.0, kInfinity)}};
+}
+
 Equilibrium centred()
 {
     return {.variables = plane(),
@@ -327,6 +345,15 @@ class ComplementTest : public testing::Test
     Result solve(const Equilibrium &problem, const Reals &start = {1.0, 1.0})
     {
         return solve(model_of(problem), start);
+    }
+
+    Real share_at(Index limit)
+    {
+        env.options().set_int(Option::IterationLimit, limit);
+        const Result result = solve(torn(), {2.0, 2.0});
+        EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
+        const Check &check = check_of(result.report, kFeasibility);
+        return check.value / check.threshold;
     }
 
     Env env;
@@ -669,6 +696,13 @@ TEST_F(ComplementTest, Tied)
         env.options().set_bool(Option::Presolve, presolve);
         expect_solved(solve(tied(), {0.25, 0.5, 1.0, 1.0}), {0.0, 1.0, 2.0, 0.0}, -210.0);
     }
+}
+
+TEST_F(ComplementTest, Torn)
+{
+    env.options().set_bool(Option::Presolve, false);
+    const Real early = share_at(16);
+    EXPECT_LT(share_at(28), early);
 }
 
 TEST_F(ComplementTest, Centred)

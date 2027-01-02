@@ -1284,7 +1284,7 @@ bool Engine::restored(std::string_view text)
 void Engine::stopped(Claim claim)
 {
     const bool converged = claim != Claim::None;
-    if (converged)
+    if (converged || nearer())
     {
         leave();
     }
@@ -1303,6 +1303,18 @@ void Engine::stopped(Claim claim)
         return;
     }
     stuck("the restoration phase stopped without an acceptable point");
+}
+
+bool Engine::nearer()
+{
+    const auto &[point, values] = recovery_->land();
+    return share_at(values, point) < share_at(values_, iterate_);
+}
+
+Real Engine::share_at(const Values &values, const Iterate &point)
+{
+    const std::optional<Real> whole = referee_ == nullptr ? std::nullopt : referee_->share(point);
+    return whole ? *whole : recorder_.share(values, point.x);
 }
 
 bool Engine::violated()

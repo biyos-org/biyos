@@ -1181,6 +1181,25 @@ TEST_F(RestorationTest, Limited)
     EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
 }
 
+TEST_F(RestorationTest, Nearest)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = receding(0.0);
+    Real least = kInfinity;
+    for (Index limit = 0; limit < 16; ++limit)
+    {
+        options.set_int(Option::IterationLimit, limit);
+        const Outcome outcome = solve(problem, {kAway, 1.0 / kAway}, "feasibility");
+        const std::vector<Real> &x = outcome.iterate.x;
+        const Real missed = (std::max)(std::abs(x[0] * x[1] - 1.0), x[1]);
+        EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+        EXPECT_LE(missed, 1.0 / kAway) << limit;
+        least = (std::min)(least, missed);
+    }
+    EXPECT_LT(least, 0.5 / kAway);
+}
+
 TEST_F(RestorationTest, Stalled)
 {
     options.set_string(Option::IpmGlobalize, "refused");

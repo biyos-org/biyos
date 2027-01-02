@@ -148,6 +148,14 @@ void Recovery::recover(std::span<Real> x, std::span<Real> s)
     brick_.recover(engine_.iterate(), x, s, timing_);
 }
 
+const Landing &Recovery::land()
+{
+    auto &[point, values] = landing_;
+    recover(point.x, point.s);
+    outer_.values_at(point.x, values, timing_);
+    return landing_;
+}
+
 void Recovery::multipliers(Iterate &outer)
 {
     brick_.multipliers(engine_.iterate(), outer);

@@ -62,6 +62,7 @@ class Recovery
 
     Resumed run(const Entry &entry, Span span, const Target &target);
     void recover(std::span<Real> x, std::span<Real> s);
+    const Landing &land();
     void multipliers(Iterate &outer);
 
   private:

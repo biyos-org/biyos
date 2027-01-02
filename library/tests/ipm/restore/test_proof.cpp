@@ -21,9 +21,12 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -82,6 +85,36 @@ Quadratic spread(Bound box)
     return {{.linear = std::vector<Real>(kMany + 1), .quadratic = {}}, variables, rows};
 }
 
+Row above(Real side)
+{
+    return {.function = {.linear = {0.0, 1.0}, .quadratic = {}},
+            .bound = {.lower = side, .upper = kInfinity}};
+}
+
+class Broken final : public Quadratic
+{
+  public:
+    explicit Broken(Real edge)
+        : Quadratic({.linear = {0.0, 0.0}, .quadratic = {}},
+                    std::vector<Bound>(2, kFree),
+                    std::vector<Row>{above(2.0 * edge)}),
+          edge_(edge)
+    {
+    }
+
+    void jacobian(std::span<const Real> x, std::span<Real> values) override
+    {
+        Quadratic::jacobian(x, values);
+        if (x[1] > edge_)
+        {
+            std::ranges::fill(values, std::numeric_limits<Real>::quiet_NaN());
+        }
+    }
+
+  private:
+    Real edge_;
+};
+
 class Closed final : public Globalization
 {
   private:
@@ -104,6 +137,21 @@ class Refuting final : public Exit
     std::vector<Real> points;
 };
 
+class Ranking final : public Exit
+{
+  public:
+    explicit Ranking(Real best) : best_(best) {}
+
+    Ruling judge(const Iterate &) override { return {}; }
+    std::optional<Real> share(const Iterate &point) override
+    {
+        return std::abs(point.x[1] - best_);
+    }
+
+  private:
+    Real best_;
+};
+
 std::unique_ptr<Globalization> make_closed(const Lookup &)
 {
     return std::make_unique<Closed>();
@@ -120,6 +168,11 @@ class ProofTest : public testing::Test
     }
 
     Outcome solve(Quadratic problem, const std::vector<Real> &start, Exit *referee = nullptr)
+    {
+        return run(problem, start, referee);
+    }
+
+    Outcome run(Quadratic &problem, const std::vector<Real> &start, Exit *referee)
     {
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
@@ -166,6 +219,28 @@ TEST_F(ProofTest, Refuted)
     const Outcome outcome = solve(receding(0.0), {kFar, 1.0 / kFar}, &referee);
     expect_missed(outcome);
     EXPECT_EQ(referee.points, std::vector{outcome.iterate.x[0]});
+}
+
+TEST_F(ProofTest, Ranked)
+{
+    constexpr Real kSmall = 1.0 / kFar;
+    Real least = kInfinity;
+    for (Index limit = 0; limit < 16; ++limit)
+    {
+        options.set_int(Option::IterationLimit, limit);
+        least = (std::min)(least, solve(receding(0.0), {kFar, kSmall}).iterate.x[1]);
+        Ranking referee(kSmall);
+        EXPECT_EQ(solve(receding(0.0), {kFar, kSmall}, &referee).iterate.x[1], kSmall) << limit;
+    }
+    EXPECT_LT(least, kSmall);
+}
+
+TEST_F(ProofTest, Broken)
+{
+    const std::vector<Real> start{0.0, 1.0};
+    Broken problem(start[1]);
+    Ranking referee(0.0);
+    EXPECT_EQ(run(problem, start, &referee).iterate.x, start);
 }
 
 TEST_F(ProofTest, Spread)

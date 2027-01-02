@@ -226,6 +226,8 @@ class Engine
     void leave();
     Real respond();
     void stopped(Claim claim);
+    bool nearer();
+    Real share_at(const Values &values, const Iterate &point);
     bool violated();
     bool feasible();
     void missed();
