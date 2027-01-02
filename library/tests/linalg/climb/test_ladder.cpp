@@ -353,6 +353,17 @@ TEST(LadderTest, Served)
     }
 }
 
+TEST(LadderTest, Lost)
+{
+    Ladder ladder = prepared();
+    for (const Offset tries : {1, 2, 3})
+    {
+        ladder.climbed(kPlanned, false);
+        const Offset price = ladder.price();
+        EXPECT_EQ(factors(ladder, 2 * kPlanned), tries * price / kPlanned + 1);
+    }
+}
+
 TEST(LadderTest, Prepared)
 {
     Ladder ladder = prepared();

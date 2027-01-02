@@ -117,6 +117,13 @@ Matrix hidden()
     return stars(std::vector<Star>{kDear, kHidden});
 }
 
+Matrix crowded()
+{
+    std::vector<Star> shapes(kMany, kLost);
+    shapes.push_back(kDear);
+    return stars(shapes);
+}
+
 Matrix faint()
 {
     return stars(std::vector<Star>{kDear, kFaint});
@@ -244,6 +251,18 @@ class RefinedTest : public testing::Test
         return found == event->fields.end() ? std::string() : std::string(found->value);
     }
 
+    void halt_at(std::string_view text)
+    {
+        const auto halt = [this, text](const Event &event)
+        {
+            if (event.text == text)
+            {
+                env_.interrupt().request();
+            }
+        };
+        env_.events().add_hook(EventKind::Message, EventLevel::Debug, halt);
+    }
+
     std::ptrdiff_t count(std::string_view text) const
     {
         return std::ranges::count(events_, text, &Event::text);
@@ -332,9 +351,7 @@ TEST_F(RefinedTest, Raised)
 
 TEST_F(RefinedTest, Beyond)
 {
-    std::vector<Star> shapes(kMany, kLost);
-    shapes.push_back(kDear);
-    const Matrix a = stars(shapes);
+    const Matrix a = crowded();
     const auto solver = analysed(a, true);
     const auto strict = analysed(a, false);
     factored(*solver, a);
@@ -671,4 +688,17 @@ TEST_F(RefinedTest, Interrupted)
     env_.interrupt().request();
     EXPECT_EQ(solver->factor(a.values(), timing_, &deadline).claim, Report::Claim::None);
     EXPECT_EQ(count(kRefused), 0);
+}
+
+TEST_F(RefinedTest, Halted)
+{
+    const Matrix a = crowded();
+    const auto solver = analysed(a, true);
+    const Deadline deadline(Lookup(env_.options()), env_.clock(), env_.interrupt());
+    halt_at(kRefused);
+    EXPECT_EQ(solver->factor(a.values(), timing_, &deadline).claim, Report::Claim::None);
+    EXPECT_EQ(count(kRefused), 1);
+    events_.clear();
+    factored(*solver, a);
+    EXPECT_EQ(count(kOver), 0);
 }
