@@ -56,6 +56,7 @@ using biyos::test::Star;
 using biyos::test::stars;
 
 constexpr std::size_t kAttempts = 5000;
+constexpr std::size_t kNodes = 16;
 constexpr Index kLeaves = 600;
 constexpr Index kMany = 7000;
 constexpr Index kHub = 40;
@@ -221,6 +222,7 @@ TEST(AllocationTest, Refined)
 {
     const auto env = linalg_env();
     TimingTree tree;
+    tree.reserve(kNodes);
     const Timing timing{env->stream(), tree};
     const Star dear{.leaves = kLeaves, .border = 1, .pivot = 1e-5, .corner = 1.0};
     const Star calm{.leaves = kLeaves, .border = 1, .pivot = 1.0, .corner = 1.0};
