@@ -144,6 +144,7 @@ constexpr Triangle kTriangles[] = {
 
 constexpr Triangle kBlocked[] = {
     {64, 64, 1},
+    {70, 64, 2},
     {65, 65, 2},
     {150, 128, 2},
     {150, 130, 1},
@@ -361,7 +362,7 @@ void KernelTest::expect_backward(const Triangle &triangle)
     Block want = b;
     naive_backward(inside(l, kLMargin), inside(want, kBMargin));
     kernel.backward(inside(l, kLMargin), inside(b, kBMargin));
-    expect_close(b, want);
+    expect_match(b, want);
 }
 
 }
