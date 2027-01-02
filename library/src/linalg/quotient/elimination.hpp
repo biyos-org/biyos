@@ -50,9 +50,10 @@ class Elimination
     bool brief(Index pivot) const;
     void pair(Index pivot);
     void revisit(Index element);
-    void settle(Index pivot);
-    void measure(Index pivot);
-    void refresh(Index pivot, Index node);
+    void settle(Index pivot, Side side);
+    void measure(Index pivot, Side side);
+    void clean(Index node);
+    void refresh(Index pivot, Side side, Index node);
     Tally prune(Index pivot, Index node);
     void rate(Index pivot, Index node, const Tally &tally);
     void keep_variable(std::span<Index> cells, Index node, Tally &tally) const;

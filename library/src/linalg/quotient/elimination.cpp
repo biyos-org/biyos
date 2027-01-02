@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "linalg/quotient/externals.hpp"
 #include "linalg/quotient/graph.hpp"
 #include "linalg/quotient/twins.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -111,7 +112,7 @@ void Elimination::eliminate(Index pivot)
     touch(pivot, pivots);
     if (brief(pivot))
     {
-        settle(pivot);
+        settle(pivot, Side::Nodes);
     }
     else
     {
@@ -265,43 +266,60 @@ void Elimination::revisit(Index element)
     for (const Index node : graph_.list(element))
     {
         inside_.set(node);
+        if (estimates_.waits(node, element))
+        {
+            clean(node);
+            estimates_.read(node);
+        }
     }
-    settle(element);
+    settle(element, cheaper(graph_, estimates_, inside_, element));
     requeue(element);
 }
 
-void Elimination::settle(Index pivot)
+void Elimination::settle(Index pivot, Side side)
 {
-    measure(pivot);
+    measure(pivot, side);
     for (const Index node : graph_.list(pivot))
     {
-        refresh(pivot, node);
+        refresh(pivot, side, node);
     }
     unite(pivot);
     release(pivot);
 }
 
-void Elimination::measure(Index pivot)
+void Elimination::measure(Index pivot, Side side)
 {
     externals_.renew();
     for (const Index node : graph_.list(pivot))
     {
-        if (estimates_.ragged(node))
+        if (side == Side::Nodes)
         {
-            reads_ += to_offset(graph_.list(node).size());
-            graph_.tidy(node);
+            clean(node);
+            reads_ += externals_.subtract(graph_, groups_, node);
         }
-        reads_ += externals_.subtract(graph_, groups_, node);
+        else if (estimates_.waits(node, pivot))
+        {
+            reads_ += externals_.add(graph_, groups_, inside_, node);
+        }
     }
 }
 
-void Elimination::refresh(Index pivot, Index node)
+void Elimination::clean(Index node)
+{
+    if (estimates_.ragged(node))
+    {
+        reads_ += to_offset(graph_.list(node).size());
+        graph_.tidy(node);
+    }
+}
+
+void Elimination::refresh(Index pivot, Side side, Index node)
 {
     if (estimates_.waits(node, pivot))
     {
         rate(pivot, node, prune(pivot, node));
     }
-    else if (estimates_.ragged(node))
+    else if (side == Side::Nodes && estimates_.ragged(node))
     {
         prune(pivot, node);
     }
@@ -352,7 +370,7 @@ void Elimination::keep_variable(std::span<Index> cells, Index node, Tally &tally
 
 void Elimination::keep_element(std::span<Index> cells, Index element, Tally &tally) const
 {
-    if (graph_.state(element) != State::Element || inside_.has(element))
+    if (!counted(graph_, inside_, element))
     {
         return;
     }
