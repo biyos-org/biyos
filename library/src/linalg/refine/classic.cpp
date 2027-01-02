@@ -133,7 +133,7 @@ void Classic::extend(const Problem &problem, const Settings &settings, Held &hel
     while (open(held, settings) && steps == krylov_.width())
     {
         std::ranges::copy(problem.x, previous_.begin());
-        steps = krylov_.run({problem.a, problem.inverse, problem.residual.values(), judge_.units()},
+        steps = krylov_.run({problem.a, problem.inverse, problem.residual.values(), judge_},
                             settings.cap - held.steps,
                             problem.x,
                             problem.timing);

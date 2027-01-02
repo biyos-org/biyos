@@ -31,6 +31,7 @@ class Judge
              std::span<const Real> b,
              const Leeway &leeway,
              Real target) noexcept;
+    bool accepts(std::span<const Real> residual) const noexcept;
     Verdict verdict(const Backward &backward, std::span<const Real> residual) const noexcept;
     std::span<const Real> units() const noexcept;
 

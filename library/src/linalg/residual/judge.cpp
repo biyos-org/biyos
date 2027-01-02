@@ -33,7 +33,7 @@ bool positive(Real share) noexcept
 Real spent(Real residual, Real floor, Real share) noexcept
 {
     const Real excess = std::abs(residual) - floor;
-    if (!positive(excess))
+    if (excess <= 0.0)
     {
         return 0.0;
     }
@@ -65,6 +65,16 @@ void Judge::aim(const Residual &residual,
     }
 }
 
+bool Judge::accepts(std::span<const Real> residual) const noexcept
+{
+    Real total = 0.0;
+    for (std::size_t i = 0; i < residual.size(); ++i)
+    {
+        total += spent(residual[i], floor_[i], share_[i]);
+    }
+    return total <= 1.0;
+}
+
 Judge::Verdict Judge::verdict(const Backward &backward,
                               std::span<const Real> residual) const noexcept
 {
@@ -73,16 +83,14 @@ Judge::Verdict Judge::verdict(const Backward &backward,
         return {.backward = backward, .norm = kInfinity, .accepted = false};
     }
     Real norm = 0.0;
-    Real total = 0.0;
     for (std::size_t i = 0; i < units_.size(); ++i)
     {
         norm = std::hypot(norm, residual[i] / units_[i]);
-        total += spent(residual[i], floor_[i], share_[i]);
     }
     return {
         .backward = backward,
         .norm = norm,
-        .accepted = total <= 1.0,
+        .accepted = accepts(residual),
     };
 }
 

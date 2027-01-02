@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/residual/inverse.hpp"
+#include "linalg/residual/judge.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/sparse/block.hpp"
 
@@ -20,7 +21,7 @@ class Krylov
         const Operator &a;
         const Inverse &inverse;
         std::span<const Real> residual;
-        std::span<const Real> units;
+        const Judge &judge;
     };
 
     void reserve(Index size, Index steps);
@@ -40,6 +41,7 @@ class Krylov
     Real orthogonalise(Index step);
     Real reduce(Index step, Real rest);
     void rotate(Index step, Real pivot, Real rest);
+    void advance(Index step, std::span<const Real> units);
     void combine(Index steps, std::span<Real> x);
 
     Block work_{0, 0};
@@ -49,6 +51,7 @@ class Krylov
     std::vector<Rotation> rotations_;
     std::vector<Real> weights_;
     std::vector<Real> magnitude_;
+    std::vector<Real> residual_;
 };
 
 }

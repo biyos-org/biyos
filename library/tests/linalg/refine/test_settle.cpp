@@ -409,6 +409,21 @@ TEST_F(SettleTest, Sufficient)
     EXPECT_LE(result.backward.worst(), kHalfDigits);
 }
 
+TEST_F(SettleTest, Accepted)
+{
+    matrix_ = ladder(40);
+    b_.assign(40, 0.9);
+    b_.back() = 1000.0;
+    floor_.assign(40, 1.0);
+    share_.assign(40, 0.0);
+    x_.assign(40, 0.0);
+    const Refinement result = settle(classic_, plain_, defaults_);
+    EXPECT_EQ(result.outcome, Outcome::Stalled);
+    EXPECT_EQ(result.steps, 1);
+    EXPECT_NEAR(x_.back(), 25.0, 1e-3);
+    EXPECT_NEAR(x_.front(), 0.9 / 40.0, 1e-6);
+}
+
 TEST_F(SettleTest, Overflow)
 {
     matrix_ = assemble(2, {{0, 0, 1e200}, {1, 1, 1.0}});
