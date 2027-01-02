@@ -158,6 +158,7 @@ constexpr Index kBranches = 64;
 constexpr Index kBlock = 40;
 constexpr Index kBroad = 300;
 constexpr Index kTrunk = 100;
+constexpr Index kStout = 128;
 constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 constexpr Index kTwigs = 8;
 constexpr Index kStem = 2;
@@ -942,6 +943,17 @@ TEST_F(MultifrontalTest, Parted)
     expect_parts(*solver, a);
     ASSERT_EQ(events_.size(), 1U);
     expect_widened(events_[0], {"140", "1600", std::to_string(LinearSolver::kPanel)});
+}
+
+TEST_F(MultifrontalTest, Roomy)
+{
+    record();
+    const Matrix a = twigs(kBranches, kBlock, kStout, 1);
+    EXPECT_EQ(factored(*made({.costs = kUnmerged, .slack = 0.0}), a).delayed, 1);
+    EXPECT_EQ(std::ranges::count(events_, kWidened, &Event::text), 1);
+    events_.clear();
+    EXPECT_EQ(factored(*made({.costs = kUnmerged, .slack = kRoomy}), a).delayed, 1);
+    EXPECT_EQ(std::ranges::count(events_, kWidened, &Event::text), 0);
 }
 
 TEST_F(MultifrontalTest, Wide)
