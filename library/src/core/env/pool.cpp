@@ -1,5 +1,7 @@
 #include "core/env/pool.hpp"
 
+#include "core/env/mode.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <exception>
@@ -81,6 +83,7 @@ void Pool::share(Job job, std::size_t threads, std::size_t chunks) noexcept
     {
         const std::lock_guard lock(mutex_);
         job_ = job;
+        mode_ = Mode::current();
         chunks_ = chunks;
         next_ = 0;
         active_ = threads_.size();
@@ -140,6 +143,7 @@ void Pool::work(std::size_t worker, std::size_t seen) noexcept
             }
             seen = generation_;
         }
+        mode_.apply();
         serve(worker);
         {
             const std::lock_guard lock(mutex_);

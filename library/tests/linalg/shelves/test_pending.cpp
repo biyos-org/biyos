@@ -6,6 +6,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
+#include "direction.hpp"
 #include "draws.hpp"
 #include "entries.hpp"
 #include "factors.hpp"
@@ -33,6 +34,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cfenv>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -74,6 +76,7 @@ using biyos::linalg::symbolic::Tree;
 using biyos::test::Case;
 using biyos::test::cases;
 using biyos::test::dense_of;
+using biyos::test::Direction;
 using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::expect_rebuilt;
@@ -325,6 +328,19 @@ TEST_F(PendingTest, Shared)
     const Matrix a = with_holes(pattern, kSeed);
     expect_lanes(tree, a);
     EXPECT_GT(factored(tree, a, {}).absorptions, 1);
+}
+
+TEST_F(PendingTest, Directed)
+{
+    constexpr Lanes kFour{.count = 4, .grain = 1};
+    const Pattern pattern = biyos::test::scattered(kSeed, kScattered, 2 * kScattered);
+    const Tree tree = analysed(pattern, biyos::test::amd_of(pattern), kUnmerged);
+    const Matrix a = with_holes(pattern, kSeed);
+    const Factored nearest = factored(tree, a, kFour);
+    const Direction direction(FE_UPWARD);
+    const Factored upward = factored(tree, a, {});
+    EXPECT_NE(stored_bits(upward.store), stored_bits(nearest.store));
+    expect_same(tree, a, kFour, upward);
 }
 
 }

@@ -23,6 +23,8 @@ An evaluation shares its work among as many threads as the option `threads` says
 
 The scaling of a linear system and its `multifrontal` factor share their work among the same threads, with the same guarantee: the factor and its solutions are the same, bit for bit, for every count. Each thread keeps scratch the size of the largest front and up to two numbers for each row, so memory grows with the count.
 
+A program can change how its own thread computes, for instance to round upward or to replace numbers under 2.2e-308 by zero. Code built with `-ffast-math` may do the second as it loads. The other threads then round in the same direction as the thread that made the call, and the guarantee holds. They replace small numbers as that thread does on x86-64, and on AArch64 outside Windows. On other processors the count can change the result of a call made in that mode.
+
 ## Hooks {#sec-threads-hooks}
 
 A hook runs on the thread whose call sent the event. The hooks of an environment run one at a time, so they need no lock among themselves. The hooks of a model also run one at a time, but beside those of other models and of the environment, so data shared with them needs a lock.
