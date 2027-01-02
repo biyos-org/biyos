@@ -242,7 +242,7 @@ TEST(OpenTest, Excess)
         Bound bound = harness.bound(harness.proved(false));
         const std::array rows{sign, sign};
         const std::optional<Openings> found =
-            bound.openings(harness.node(kZeros, rows), harness.timing);
+            bound.openings(harness.node(kZeros, rows), 0.0, harness.timing);
         ASSERT_TRUE(found);
         ASSERT_EQ(columns_of(*found), (std::vector<Index>{0, 1}));
         EXPECT_TRUE(std::ranges::equal(found->rows, rows));
@@ -250,7 +250,7 @@ TEST(OpenTest, Excess)
         EXPECT_LT(sign * moved[0], 0.0);
         EXPECT_GT(sign * moved[0], -harness.gap(1.0));
         const std::optional<Openings> after =
-            bound.openings(harness.node(kZeros, moved), harness.timing);
+            bound.openings(harness.node(kZeros, moved), 0.0, harness.timing);
         ASSERT_TRUE(after);
         EXPECT_EQ(columns_of(*after), (std::vector<Index>{2}));
     }
@@ -263,7 +263,7 @@ TEST(OpenTest, Unproved)
     harness.sides.front() = {.lower = false, .upper = true};
     const std::array rows{1.0, 1.0};
     const std::optional<Openings> found =
-        bound.openings(harness.node(kZeros, rows), harness.timing);
+        bound.openings(harness.node(kZeros, rows), 0.0, harness.timing);
     ASSERT_TRUE(found);
     EXPECT_TRUE(std::ranges::equal(found->rows, std::array{0.0, 1.0}));
     EXPECT_EQ(columns_of(*found), (std::vector<Index>{1}));
@@ -274,7 +274,7 @@ TEST(OpenTest, Nothing)
     Harness harness(chain(1.0, continuous(-1.0, 1.0)));
     Bound bound = harness.bound(harness.proved(false));
     const std::optional<Openings> found =
-        bound.openings(harness.node(kZeros, kLinks), harness.timing);
+        bound.openings(harness.node(kZeros, kLinks), 0.0, harness.timing);
     ASSERT_TRUE(found);
     EXPECT_TRUE(found->columns.empty());
 }
@@ -283,10 +283,11 @@ TEST(OpenTest, Hopeless)
 {
     Harness free(chain(1.0, continuous(-kInfinity, kInfinity)));
     Bound loose = free.bound(free.proved(false));
-    EXPECT_FALSE(loose.openings(free.node(kZeros, kLinks), free.timing));
+    EXPECT_FALSE(loose.openings(free.node(kZeros, kLinks), 0.0, free.timing));
     Harness half(chain(1.0, sided(1.0)));
     Bound bound = half.bound(half.proved(false));
-    EXPECT_FALSE(bound.openings(half.node(kZeros, std::array{kLargest, kLargest}), half.timing));
+    EXPECT_FALSE(
+        bound.openings(half.node(kZeros, std::array{kLargest, kLargest}), 0.0, half.timing));
 }
 
 }

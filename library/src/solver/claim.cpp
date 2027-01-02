@@ -258,7 +258,7 @@ std::optional<Real> Claimant::refuted(const Solved &solved)
     {
         return support;
     }
-    const std::optional<nlp::Openings> openings = dual.openings(node, timing_);
+    const std::optional<nlp::Openings> openings = dual.openings(node, 0.0, timing_);
     if (!openings)
     {
         return std::nullopt;

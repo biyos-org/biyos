@@ -46,6 +46,13 @@ struct Estimate
     Dropped dropped;
 };
 
+struct Spread
+{
+    Real least;
+    Real middle;
+    Real most;
+};
+
 struct Refutation
 {
     Real support;
@@ -80,7 +87,7 @@ class Bound
 
     Estimate estimate(const Node &node, Timing timing);
     std::optional<Refutation> refutation(const Node &node, Timing timing);
-    std::optional<Openings> openings(const Node &node, Timing timing);
+    std::optional<Openings> openings(const Node &node, Real objective, Timing timing);
 
   private:
     struct Split
@@ -121,6 +128,7 @@ class Bound
     std::vector<Real> none_;
     std::vector<Real> values_;
     std::vector<Products> slopes_;
+    std::vector<Spread> spreads_;
 };
 
 }
