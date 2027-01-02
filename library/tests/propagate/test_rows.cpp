@@ -94,6 +94,28 @@ TEST(RowsTest, Repeated)
     EXPECT_TRUE(rows.of(3).empty());
 }
 
+TEST(RowsTest, Roots)
+{
+    Model model = columns();
+    const Offset x = model.add_variable_node(0);
+    const Offset y = model.add_variable_node(1);
+    const Offset z = model.add_variable_node(2);
+    const Offset growth = model.add_node(BIYOS_OP_EXP, std::array{x}, {});
+    const Offset decay = model.add_node(BIYOS_OP_EXP, std::array{y}, {});
+    const std::array functions{add_expression(model, growth, {}),
+                               add_function(model, 0.0, {{.variable = 3, .coefficient = 1.0}}, {}),
+                               add_expression(model, product(model, decay, z), {})};
+    for (const Index function : functions)
+    {
+        add_row(model, function, 0.0, kInfinity);
+    }
+    const Rows rows(model);
+    EXPECT_EQ(readers_of(rows, 0), (Readers{0}));
+    EXPECT_EQ(readers_of(rows, 1), (Readers{2}));
+    EXPECT_EQ(readers_of(rows, 2), (Readers{2}));
+    EXPECT_EQ(readers_of(rows, 3), (Readers{1}));
+}
+
 TEST(RowsTest, Unread)
 {
     Model model = columns();
