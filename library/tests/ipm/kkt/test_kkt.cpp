@@ -702,8 +702,24 @@ TEST_P(KktTest, Alone)
         spy.solves.clear();
         kkt.invert(direction, timing);
         EXPECT_EQ(spy.solves, (std::vector<Target>{Target::Other}));
+        EXPECT_EQ(spy.served, 0);
         EXPECT_EQ(spy.aimed(), told);
     }
+}
+
+TEST_P(KktTest, Recalled)
+{
+    Spy spy;
+    kkt.prepare(form, blocks, spy, timing);
+    ASSERT_TRUE(kkt.assemble(iterate, values, hessian, kDelta, {}, timing));
+    kkt.factor(timing);
+    kkt.remember();
+    kkt.solve(residuals, kMu, direction, timing);
+    EXPECT_GT(spy.served, 0);
+    kkt.recall();
+    EXPECT_EQ(spy.served, 0);
+    EXPECT_EQ(kkt.take_accuracy().backward, 0.0);
+    EXPECT_FALSE(kkt.take_accuracy().inexact);
 }
 
 TEST_P(KktTest, Expected)

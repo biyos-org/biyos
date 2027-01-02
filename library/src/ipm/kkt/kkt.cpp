@@ -109,9 +109,11 @@ void Kkt::invert(Iterate &direction, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "invert");
     require(Stage::Factored, "invert", "factor");
+    solver_->remember();
     solver_->aim(linalg::Target::Other);
     do_invert(*solver_, direction, timing);
     solver_->aim(target_);
+    solver_->recall();
 }
 
 void Kkt::require(Stage stage, std::string_view operation, std::string_view after) const
@@ -176,6 +178,18 @@ void Kkt::record(const std::optional<linalg::Refinement> &refinement) noexcept
 Accuracy Kkt::take_accuracy() noexcept
 {
     return std::exchange(accuracy_, {});
+}
+
+void Kkt::remember() noexcept
+{
+    former_ = accuracy_;
+    solver_->remember();
+}
+
+void Kkt::recall() noexcept
+{
+    accuracy_ = former_;
+    solver_->recall();
 }
 
 linalg::Inertia Kkt::expected() const noexcept
