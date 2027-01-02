@@ -307,11 +307,11 @@ bool Engine::reopened()
     }
     if (here)
     {
-        fallback_.hold(std::move(today), claim, 2 * iteration_);
+        fallback_.hold(std::move(today), claim, patience());
         return true;
     }
     least_ = gap_of(whole_);
-    fallback_.allow(2 * iteration_);
+    fallback_.allow(patience());
     return passed() && !stands();
 }
 
@@ -369,7 +369,7 @@ void Engine::compare()
     }
     if (absorbs(recorder_.priced(fallback_.iterate()).missed))
     {
-        fallback_.extend(2 * iteration_);
+        fallback_.extend(patience());
     }
 }
 
@@ -391,7 +391,7 @@ bool Engine::matched()
     if (fallback_.yields(*closer_, claim))
     {
         fallback_.swap(*closer_);
-        fallback_.allow(2 * iteration_);
+        fallback_.allow(patience());
     }
     return false;
 }
@@ -426,7 +426,7 @@ void Engine::improve()
     }
     least_ = gap_of(record_);
     fallback_.swap(*closer_);
-    fallback_.allow(2 * iteration_);
+    fallback_.allow(patience());
 }
 
 bool Engine::passed() const noexcept
@@ -472,12 +472,17 @@ void Engine::keep()
 {
     Outcome first = found();
     const Claim claim = appraised(first);
-    fallback_.hold(std::move(first), claim, claim == Claim::Global ? iteration_ : 2 * iteration_);
+    fallback_.hold(std::move(first), claim, claim == Claim::Global ? iteration_ : patience());
     if (!fallback_.spent(iteration_))
     {
         debug(timing_.stream, "the convergence tests pass and the gap is still open");
         sharpen();
     }
+}
+
+Index Engine::patience() const noexcept
+{
+    return 2 * iteration_;
 }
 
 void Engine::sharpen()

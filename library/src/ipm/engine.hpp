@@ -157,6 +157,7 @@ class Engine
     Outcome found() const;
     void fill(Outcome &outcome) const;
     void keep();
+    Index patience() const noexcept;
     void sharpen();
     bool absorbs(const stopping::Products &missed) const;
     void tighten();
