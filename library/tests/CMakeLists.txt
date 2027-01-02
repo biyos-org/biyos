@@ -495,6 +495,7 @@ biyos_add_test(test_solver
     solver/claim/test_claimant.cpp
     solver/claim/test_closing.cpp
     solver/claim/test_crossing.cpp
+    solver/claim/test_repaired.cpp
     solver/claim/test_saddle.cpp
     solver/claim/test_sparse.cpp
     solver/claim/test_undefined.cpp

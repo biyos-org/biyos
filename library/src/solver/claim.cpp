@@ -222,7 +222,7 @@ Real Claimant::claim(stopping::Report &report, const Solved &solved)
         refute(report, solved);
         return no_bound(solved);
     }
-    raise(bound_of(solved), solved.problem.sense());
+    bound(solved);
     if (provably_met(solved))
     {
         const Tolerances tolerances(lookup_);
@@ -334,20 +334,37 @@ std::optional<Real> Claimant::refuted(const Solved &solved)
     return closed->value;
 }
 
-Real Claimant::bound_of(const Solved &solved)
+void Claimant::bound(const Solved &solved)
 {
+    const Real sense = solved.problem.sense();
+    raise(no_bound(solved), sense);
     const bool alone = single(solved.problem.variable_bounds());
     if (!alone && !prover().objective())
     {
-        return no_bound(solved);
+        return;
     }
     const std::vector<Real> &rows = solved.point.rows;
     const std::vector<relax::Sides> sides =
         alone ? std::vector<relax::Sides>(rows.size()) : sides_of(prover(), rows);
     const nlp::Proved proved{.objective = true, .rows = sides};
     nlp::Bound dual(solved.problem, model_, lookup_, proved, nlp::Region::Exact);
-    const nlp::Estimate estimate = dual.estimate(node_of(solved), timing_);
-    return estimate.proved ? estimate.value : no_bound(solved);
+    const nlp::Bound::Node node = node_of(solved);
+    const nlp::Estimate estimate = dual.estimate(node, timing_);
+    if (estimate.proved)
+    {
+        raise(estimate.value, sense);
+    }
+    const Tolerances tolerances(lookup_);
+    const auto closes = [&](Real least)
+    { return stopping::closes(solved.objective, sense * least, sense, tolerances); };
+    if (closes(sense * *bound_))
+    {
+        return;
+    }
+    if (const std::optional<nlp::Openings> closed = repaired(dual, node, 1.0, closes))
+    {
+        raise(sense * closed->value, sense);
+    }
 }
 
 bool Claimant::provably_met(const Solved &solved) const

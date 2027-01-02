@@ -50,7 +50,7 @@ class Claimant
                                           nlp::Bound::Node node,
                                           Real objective,
                                           Worth worth);
-    Real bound_of(const Solved &solved);
+    void bound(const Solved &solved);
     bool provably_met(const Solved &solved) const;
     void raise(Real bound, Real sense) noexcept;
 

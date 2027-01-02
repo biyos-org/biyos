@@ -121,10 +121,11 @@ bool escapes(const Spread &slope, Real lower, Real upper) noexcept
     return falls || rises;
 }
 
-Real excess_of(Real slope, Real error, Real lower) noexcept
+Real excess_of(const Spread &slope, Real lower) noexcept
 {
-    return bounded(lower) ? (std::min)(slope - kMargin * error, 0.0)
-                          : (std::max)(slope + kMargin * error, 0.0);
+    const Real error = (std::max)(slope.most - slope.middle, slope.middle - slope.least);
+    return bounded(lower) ? (std::min)(slope.middle - kMargin * error, 0.0)
+                          : (std::max)(slope.middle + kMargin * error, 0.0);
 }
 
 Real descent_of(const Spread &slope, Real below, Real above) noexcept
@@ -234,7 +235,7 @@ std::optional<Openings> Bound::openings(const Node &node,
             continue;
         }
         const bool closable = bounded(lower) || bounded(upper);
-        const Real excess = excess_of(spreads_[j].middle, slopes_[j].error(), lower);
+        const Real excess = excess_of(spreads_[j], lower);
         if (!closable || !std::isfinite(excess))
         {
             return std::nullopt;

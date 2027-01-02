@@ -1,6 +1,7 @@
 #include "bound.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
+#include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
@@ -10,15 +11,19 @@
 #include "equilibrium.hpp"
 #include "linalg/factor/factor.hpp"
 #include "model/model.hpp"
+#include "model/session/session.hpp"
 #include "models.hpp"
 #include "pinned.hpp"
+#include "solver/bricks.hpp"
 #include "solver/claim.hpp"
 #include "solver/result.hpp"
+#include "solver/solve.hpp"
 #include "wrapped.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <span>
@@ -28,6 +33,7 @@
 namespace
 {
 
+using biyos::Claim;
 using biyos::Deadline;
 using biyos::Env;
 using biyos::Index;
@@ -36,12 +42,15 @@ using biyos::Lookup;
 using biyos::Option;
 using biyos::Real;
 using biyos::Registry;
+using biyos::Session;
 using biyos::Timing;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Report;
 using biyos::solver::Claimant;
 using biyos::solver::Point;
+using biyos::solver::Result;
 using biyos::test::continuous;
+using biyos::test::Equilibrium;
 using biyos::test::Harness;
 using biyos::test::model_of;
 using biyos::test::weighted;
@@ -49,6 +58,8 @@ using biyos::test::Wrapped;
 
 using Reals = std::vector<Real>;
 
+constexpr std::size_t kColumns = 40;
+constexpr std::size_t kRows = 5;
 constexpr Real kSkew = 1.0 + 1e-9;
 
 class Watched final : public Wrapped
@@ -88,6 +99,37 @@ void watch(Env &env, Index &largest)
     env.options().set_string(Option::IpmKkt, "normal");
 }
 
+Equilibrium shared()
+{
+    Equilibrium problem{
+        .variables = {kColumns, continuous(0.0, kInfinity)},
+        .objective = weighted(Reals(kColumns, 1.0)),
+        .rows = {},
+    };
+    for (std::size_t i = 0; i < kRows; ++i)
+    {
+        Reals weights(kColumns);
+        for (std::size_t j = i; j < kColumns; j += kRows)
+        {
+            weights[j] = 1.0;
+        }
+        problem.rows.push_back({.function = weighted(weights), .lower = 1.0, .upper = 1.0});
+    }
+    return problem;
+}
+
+Equilibrium floored()
+{
+    Equilibrium problem = shared();
+    for (std::size_t j = 0; j < kColumns; ++j)
+    {
+        Reals weights(kColumns);
+        weights[j] = 1.0;
+        problem.rows.push_back({.function = weighted(weights), .lower = 0.01});
+    }
+    return problem;
+}
+
 }
 
 TEST(SparseTest, Certificate)
@@ -109,4 +151,22 @@ TEST(SparseTest, Certificate)
                       harness.timing);
     EXPECT_TRUE(claimant.refutes({.problem = harness.problem, .point = point, .objective = 0.0}));
     EXPECT_EQ(largest, 0);
+}
+
+TEST(SparseTest, Bound)
+{
+    for (const Equilibrium &problem : {shared(), floored()})
+    {
+        SCOPED_TRACE(problem.rows.size());
+        Env env;
+        biyos::solver::add_bricks(env.registry(), env.pool());
+        Index largest = 0;
+        watch(env, largest);
+        Session session(env);
+        session.change() = model_of(problem);
+        const Result result = biyos::solver::solve(session);
+        EXPECT_EQ(result.claim, Claim::Global);
+        EXPECT_GT(largest, 0);
+        EXPECT_LE(largest, biyos::to_index(kRows));
+    }
 }

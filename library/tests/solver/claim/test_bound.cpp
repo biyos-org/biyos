@@ -4,11 +4,13 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/options.hpp"
+#include "equilibrium.hpp"
 #include "formula.hpp"
 #include "mixed.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "models.hpp"
+#include "pinned.hpp"
 #include "solver/bricks.hpp"
 #include "solver/result.hpp"
 #include "solver/solve.hpp"
@@ -40,11 +42,16 @@ using biyos::Variable;
 using biyos::solver::Result;
 using biyos::test::affine;
 using biyos::test::continuous;
+using biyos::test::Equilibrium;
 using biyos::test::formula_model;
 using biyos::test::integer;
+using biyos::test::model_of;
 using biyos::test::Nodes;
 using biyos::test::power;
+using biyos::test::separable;
 using biyos::test::unary;
+using biyos::test::variable;
+using biyos::test::weighted;
 
 constexpr Index kColumns = 12;
 constexpr int kFar = 1000000;
@@ -107,6 +114,40 @@ Model peak()
     return model;
 }
 
+Model capped()
+{
+    return model_of({
+        .variables = {continuous(0.0, kInfinity)},
+        .objective = weighted({2.0}),
+        .sense = ObjectiveSense::Maximize,
+        .rows = {{.function = weighted({2.0}), .lower = -kInfinity, .upper = 2.0}},
+    });
+}
+
+Model shared()
+{
+    const Variable half = continuous(0.0, kInfinity);
+    Equilibrium problem{
+        .variables = {half, half, half},
+        .objective = separable({1.0, 2.0, 3.0}, {0.5, 0.5, 0.5}),
+        .rows = {{.function = weighted({1.0, 1.0, 1.0}), .lower = 6.0, .upper = 6.0}},
+    };
+    for (Index j = 0; j < 3; ++j)
+    {
+        problem.rows.push_back({.function = variable(j), .lower = -kInfinity, .upper = 5.0});
+    }
+    return model_of(problem);
+}
+
+Model threshold()
+{
+    return model_of({
+        .variables = {continuous(0.0, kInfinity)},
+        .objective = weighted({1.0}),
+        .rows = {{.function = weighted({7.0}), .lower = 7.0}},
+    });
+}
+
 class ProvedTest : public testing::Test
 {
   protected:
@@ -167,6 +208,20 @@ TEST_F(ProvedTest, Infeasible)
     EXPECT_EQ(result.termination, TerminationStatus::Infeasible);
     EXPECT_EQ(result.claim, Claim::Global);
     EXPECT_EQ(result.bound, kInfinity);
+}
+
+TEST_F(ProvedTest, Halfline)
+{
+    for (const Model &model : {capped(), shared(), threshold()})
+    {
+        for (const bool presolve : {true, false})
+        {
+            env.options().set_bool(Option::Presolve, presolve);
+            const Result result = solve(model);
+            EXPECT_EQ(result.termination, TerminationStatus::Optimal);
+            EXPECT_EQ(result.claim, Claim::Global);
+        }
+    }
 }
 
 TEST_F(ProvedTest, Unproved)
