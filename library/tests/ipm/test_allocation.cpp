@@ -14,6 +14,7 @@
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/correct/fixed.hpp"
+#include "ipm/correct/inertia.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -26,6 +27,7 @@
 #include "ipm/kkt/normal.hpp"
 #include "ipm/newton/entries.hpp"
 #include "ipm/pairs/penalty.hpp"
+#include "ipm/saddle/curvature.hpp"
 #include "ipm/solve.hpp"
 #include "ipm/step/boundary.hpp"
 #include "ipm/utils/probe.hpp"
@@ -73,13 +75,16 @@ using biyos::Tolerances;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
 using biyos::ipm::Boundary;
+using biyos::ipm::Curvature;
 using biyos::ipm::Engine;
 using biyos::ipm::Filter;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
+using biyos::ipm::Inertial;
 using biyos::ipm::Iterate;
 using biyos::ipm::Kkt;
 using biyos::ipm::Line;
+using biyos::ipm::Loose;
 using biyos::ipm::measure;
 using biyos::ipm::Monotone;
 using biyos::ipm::NewtonProbe;
@@ -497,6 +502,55 @@ TEST(AllocationTest, Probe)
     const std::size_t first = allocations();
     probe_sweep(kkt, probe, pass, 0.0, timing);
     probe_sweep(kkt, probe, pass, 1e-6, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Saddle)
+{
+    const std::unique_ptr<Env> env = biyos::test::linalg_env();
+    const Lookup lookup(env->options());
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, lookup, timing);
+    const Tolerances tolerances(lookup);
+    Pass pass(form, tolerances);
+    pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
+    pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
+    pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
+    pass.run(timing);
+    const std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(lookup);
+    Augmented kkt(env->registry().make<Refining>("classic", lookup),
+                  biyos::linalg::settings_of(lookup),
+                  tolerances);
+    kkt.prepare(form, pass.blocks, *solver, timing);
+    Boundary step;
+    step.prepare(pass.blocks);
+    const Violation violation(form, tolerances);
+    Line line(form,
+              pass.blocks,
+              violation,
+              tolerances,
+              {pass.values, pass.iterate, pass.iterate, pass.residuals},
+              {kkt, step},
+              timing);
+    Curvature curvature(form, pass.blocks, pass.iterate, kkt, 0, timing);
+    const std::vector<Real> multipliers(pass.iterate.lambda.size(), 1.0);
+    const Loose loose{.rows = pass.values.rows, .multipliers = multipliers};
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1.0, .c = 0.0}, {}, timing);
+    kkt.factor(timing);
+    curvature.negative(pass.hessian, loose);
+    line.arc(curvature.direction(), 0.5, 0.1);
+    Inertial correction;
+    const std::size_t first = allocations();
+    correction.remember();
+    kkt.remember();
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 2.0, .c = 0.0}, {}, timing);
+    kkt.factor(timing);
+    kkt.recall();
+    correction.recall();
+    curvature.negative(pass.hessian, loose);
+    line.arc(curvature.direction(), 0.25, 0.1);
     EXPECT_EQ(allocations(), first);
 }
 
