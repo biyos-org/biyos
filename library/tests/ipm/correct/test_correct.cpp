@@ -514,6 +514,22 @@ TEST_P(CorrectionTest, Grown)
     EXPECT_EQ(grown.c, 0.0);
 }
 
+TEST_P(CorrectionTest, Recalled)
+{
+    constexpr Real kRows = 1e-3;
+    inertial.first(kMu, kRows);
+    const Real last = inertial.retry(report, expected, kMu)->w;
+    inertial.remember();
+    inertial.first(kMu, 0.0);
+    report.inertia.zero = 1;
+    inertial.retry(report, expected, kMu);
+    ASSERT_GT(inertial.retry(report, expected, kMu)->c, 0.0);
+    inertial.recall();
+    report.inertia.zero = 0;
+    EXPECT_EQ(inertial.first(kMu, kRows).c, 0.0);
+    EXPECT_EQ(inertial.retry(report, expected, kMu)->w, Inertial::kShrink * last);
+}
+
 TEST_P(CorrectionTest, Memory)
 {
     const Real last = corrected(inertial, curved(-6.0)).back().w;
