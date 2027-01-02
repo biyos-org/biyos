@@ -25,6 +25,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace biyos::solver
@@ -32,6 +33,8 @@ namespace biyos::solver
 
 namespace
 {
+
+constexpr std::string_view kSparse = "multifrontal";
 
 bool provable(const Model &model) noexcept
 {
@@ -263,7 +266,7 @@ std::optional<Real> Claimant::refuted(const Solved &solved)
     {
         return std::nullopt;
     }
-    const auto solver = registry_.select<linalg::LinearSolver>(lookup_);
+    const auto solver = registry_.make<linalg::LinearSolver>(kSparse, lookup_);
     const std::optional<std::vector<Real>> rows =
         lp::corrected(*openings, *solver, Tolerances(lookup_), deadline_, timing_);
     if (!rows)
