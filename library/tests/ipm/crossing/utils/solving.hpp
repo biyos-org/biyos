@@ -15,6 +15,7 @@
 
 #include <gtest/gtest.h>
 
+#include <span>
 #include <vector>
 
 namespace biyos::test
@@ -30,6 +31,14 @@ class Solving : public testing::Test
     ipm::Outcome solve(ipm::Form &form, Stopping preset, ipm::Exit *referee = nullptr)
     {
         const std::vector<Real> start(form.original().variables.own.size(), 1.0);
+        return solve(form, start, preset, referee);
+    }
+
+    ipm::Outcome solve(ipm::Form &form,
+                       std::span<const Real> start,
+                       Stopping preset,
+                       ipm::Exit *referee = nullptr)
+    {
         const Deadline deadline(lookup, env.clock(), env.interrupt());
         return ipm::solve(form,
                           {.start = start},

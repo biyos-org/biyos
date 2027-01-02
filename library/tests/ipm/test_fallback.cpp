@@ -344,6 +344,24 @@ TEST_F(FallbackTest, Taken)
     EXPECT_EQ(check_of(outcome.report, kIterations).value, 8.0);
 }
 
+TEST_F(FallbackTest, Refuted)
+{
+    Fallback fallback;
+    fallback.leave(found_at(1.0, 4), 8);
+    EXPECT_TRUE(fallback.saddle());
+    EXPECT_EQ(fallback.claim(), Claim::Local);
+    fallback.prolong(12);
+    fallback.prolong(10);
+    EXPECT_EQ(fallback.last(), 12);
+    EXPECT_FALSE(fallback.refuted());
+    fallback.refute(20);
+    EXPECT_TRUE(fallback.saddle());
+    EXPECT_TRUE(fallback.refuted());
+    EXPECT_EQ(fallback.claim(), Claim::None);
+    EXPECT_EQ(fallback.last(), 20);
+    EXPECT_TRUE(fallback.take(found_at(2.0, 20).report, 20).report.saddle);
+}
+
 TEST_F(FallbackTest, Excused)
 {
     Fallback fallback;

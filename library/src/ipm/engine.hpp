@@ -22,6 +22,7 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/outcome.hpp"
 #include "ipm/restore/restore.hpp"
+#include "ipm/saddle/saddle.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/probe.hpp"
@@ -158,7 +159,19 @@ class Engine
     Outcome found() const;
     void fill(Outcome &outcome) const;
     void keep();
+    bool suspect() const noexcept;
+    std::optional<Outcome> doubted();
     Index patience() const noexcept;
+    void stow(Outcome saddle);
+    bool descended();
+    bool refactored(std::span<const Real> hessian);
+    void descend(const Accepted &accepted);
+    void forget() noexcept;
+    void prolong() noexcept;
+    bool improved() noexcept;
+    bool lower(Real missed, Real margin) const noexcept;
+    bool yields(const Outcome &later, Claim claim) const noexcept;
+    Outcome held();
     void sharpen();
     bool absorbs(const stopping::Products &missed) const;
     void tighten();
@@ -234,6 +247,7 @@ class Engine
     Tolerances tolerances_;
     Violation violation_;
     Line line_;
+    Saddle saddle_;
     Recorder recorder_;
     const Registry &registry_;
     const Lookup &lookup_;
@@ -243,6 +257,8 @@ class Engine
     stopping::Record record_;
     stopping::Record whole_;
     Real least_ = kInfinity;
+    Real margin_ = 0.0;
+    Real allowed_ = 0.0;
     stopping::Measures measures_{};
     std::vector<Real> u_;
     std::vector<Real> du_;
@@ -266,6 +282,7 @@ class Engine
     bool affine_;
     bool exited_ = false;
     bool pursuing_ = false;
+    bool definite_ = false;
     bool unsettled_ = false;
     bool refused_ = false;
     bool restored_ = false;
