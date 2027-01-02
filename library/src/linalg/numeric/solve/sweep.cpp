@@ -8,10 +8,10 @@
 #include "linalg/numeric/solve/work.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/vector/axpy.hpp"
 #include "linalg/vector/dot.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <ranges>
 #include <span>
 
@@ -47,18 +47,14 @@ void take(Tile<const Real> block, Rows pivots, Tile<Real> sums, Tile<Real> top)
 
 void eliminate_single(Tile<const Real> l, Rows rows, Tile<Real> block, Tile<Real> sums)
 {
-    const std::span<const Real> column = l.column(0);
+    const std::span<const Real> column = l.column(0).subspan(1);
     const Index pivot = rows.front();
     for (Index c = 0; c < sums.columns(); ++c)
     {
-        const std::span<Real> sum = sums.column(c);
-        const Real y = block.at(pivot, c) + sum[to_size(pivot)];
+        const Real y = block.at(pivot, c) + sums.at(pivot, c);
         block.at(pivot, c) = y;
-        sum[to_size(pivot)] = 0.0;
-        for (std::size_t i = 1; i < rows.size(); ++i)
-        {
-            sum[to_size(rows[i])] -= column[i] * y;
-        }
+        sums.at(pivot, c) = 0.0;
+        axpy(-y, column, sums.column(c), rows.subspan(1));
     }
 }
 
