@@ -13,6 +13,9 @@
 # https://www.doc.ic.ac.uk/~im/00README.QP, dated October 1998. That table
 # writes cvxqp1_l and its eight siblings without the underscore.
 # The optimum of liswet8 is the report's, since the table's is ten times it.
+# Those of hues-mod and huestis are from a dual Newton method in extended
+# precision, whose primal and dual objectives agree, since the table's are above
+# the optimum.
 aug2d https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#AUG2D.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=1.6874118e+06
 aug2dc https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#AUG2DC.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=1.8183681e+06
 aug2dcqp https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#AUG2DCQP.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=6.4981348e+06
@@ -61,8 +64,8 @@ hs51 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HS51.QPS 1a851ba04d002c1e623367dd7
 hs52 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HS52.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=5.3266476e+00
 hs53 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HS53.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=4.0930233e+00
 hs76 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HS76.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=-4.6818182e+00
-hues-mod https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HUES-MOD.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=3.4824690e+07
-huestis https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HUESTIS.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=3.4824690e+11
+hues-mod https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HUES-MOD.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=3.4824464e+07
+huestis https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#HUESTIS.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=3.4824464e+11
 ksip https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#KSIP.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=5.7579794e-01
 laser https://www.doc.ic.ac.uk/~im/QPDATA3.ZIP#LASER.QPS bc60bb823783ba10301ad48e4e8cca4d4af2a743ea739551ecb1c0ce40e21ed5 fixed opt=2.4096014e+06
 liswet1 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET1.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=3.6122402e+01
