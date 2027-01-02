@@ -15,7 +15,7 @@ class Ladder
     static constexpr Real kLimit = 0.01;
 
     void prepare(const symbolic::Load &planned) noexcept;
-    void serve(Index sides, Offset solves) noexcept;
+    void serve(Index sides, Offset paid) noexcept;
     void weigh(const symbolic::Load &strict) noexcept;
     void climbed(Offset work, bool trusted) noexcept;
 
@@ -59,7 +59,7 @@ class Ladder
     Index losses_ = 0;
     bool trusted_ = false;
     bool weak_ = false;
-    std::optional<Real> before_;
+    std::optional<Real> drift_;
     std::optional<Real> fall_;
 };
 

@@ -36,14 +36,14 @@ void Ladder::prepare(const symbolic::Load &planned) noexcept
     planned_ = planned;
 }
 
-void Ladder::serve(Index sides, Offset solves) noexcept
+void Ladder::serve(Index sides, Offset paid) noexcept
 {
     count(sides);
     if (weak_ && sides > 0)
     {
-        side_.add(solves / sides);
+        side_.add(paid / sides);
     }
-    const Offset cost = weak_ ? saturated_sum(work_, solves) : strict_.total(sides);
+    const Offset cost = weak_ ? saturated_sum(work_, paid) : strict_.total(sides);
     waste_ = saturated_sum(waste_, saturated_difference(cost, planned_.total(sides)));
 }
 
@@ -142,14 +142,14 @@ std::optional<Real> Ladder::next(Real weak, std::optional<Real> drift, Real u) n
     const Real second = std::sqrt(Tolerances::half_digits(1.0) * u);
     if (weak < second)
     {
-        before_ = drift;
+        drift_ = drift;
         const Real fall = fall_.value_or(weak / second);
         const bool reached = !drift || *drift * fall <= kLimit;
         return reached ? std::optional(second) : std::nullopt;
     }
-    if (drift && before_)
+    if (drift && drift_)
     {
-        fall_ = *drift / *before_;
+        fall_ = *drift / *drift_;
     }
     return std::nullopt;
 }
