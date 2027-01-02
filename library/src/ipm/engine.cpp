@@ -96,6 +96,11 @@ bool Exit::refutes(const Iterate &)
     return false;
 }
 
+std::optional<Real> Exit::share(const Iterate &)
+{
+    return std::nullopt;
+}
+
 Proof Exit::prove(const Iterate &)
 {
     return Proof::Local;

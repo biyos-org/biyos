@@ -6,6 +6,7 @@
 #include "core/events/events.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -64,6 +65,7 @@ using biyos::Registry;
 using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::Tolerances;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
@@ -98,6 +100,8 @@ const Reals kWideRow{1.5, 1.5};
 const Reals kBelow{-0.5, 0.5};
 const Reals kPole{0.0};
 constexpr Real kComplRel = 1e-4;
+constexpr Real kSteep = 1e9;
+constexpr Real kOutside = -1e-7;
 constexpr std::string_view kInvariant = "postsolve against presolve";
 
 Model user()
@@ -130,6 +134,16 @@ Model tied()
              .terms = {{.variable = 0, .coefficient = 0.1}, {.variable = 1, .coefficient = -1.0}},
              .lower = 0.0,
              .upper = 0.0}};
+    return model_of(columns, lines);
+}
+
+Model steep(Real lower, Real upper)
+{
+    const std::array columns{column(0.0, 2.0)};
+    const std::array lines{Line{.constant = 0.0,
+                                .terms = {{.variable = 0, .coefficient = kSteep}},
+                                .lower = lower,
+                                .upper = upper}};
     return model_of(columns, lines);
 }
 
@@ -197,6 +211,16 @@ class AuditTest : public testing::Test
     {
         evaluation.emplace(model, env.stream(), env.pool());
         return adapted(model, *evaluation, lookup);
+    }
+
+    Real share(const Model &other, Real x)
+    {
+        model = other;
+        Problem problem = adapt();
+        Court court = convene(problem, reduction_of(model), lookup);
+        Iterate iterate(court.form.counts(), Blocks(court.form).size());
+        iterate.x = {x};
+        return court.referee.share(iterate).value();
     }
 
     Court convene(Problem &problem, Reduction reduction, const Lookup &final)
@@ -380,6 +404,17 @@ TEST_F(AuditTest, Ruling)
     const Ruling ruling = court.referee.judge(iterate);
     EXPECT_FALSE(ruling.accepted);
     EXPECT_DOUBLE_EQ(ruling.threshold, kComplRel);
+}
+
+TEST_F(AuditTest, Held)
+{
+    EXPECT_EQ(share(steep(0.0, kInfinity), kOutside), 0.0);
+    const Real gap = -kSteep * kOutside;
+    EXPECT_DOUBLE_EQ(share(steep(gap, kInfinity), kOutside),
+                     gap / Tolerances(lookup).allowance(gap, {}));
+    const Real kept = share(steep(-kInfinity, -0.5 * gap), kOutside);
+    EXPECT_GT(kept, 0.0);
+    EXPECT_LT(kept, 1.0);
 }
 
 TEST_F(AuditTest, Distant)

@@ -126,6 +126,15 @@ ipm::Ruling Referee::judge(const ipm::Iterate &iterate)
     return ruling;
 }
 
+std::optional<Real> Referee::share(const ipm::Iterate &iterate)
+{
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "share");
+    Point point = recover(iterate);
+    const std::optional<Trial> found = trial(point);
+    hold(point, found && found->feasibility == stopping::Verdict::Passed);
+    return recheck_.share(point);
+}
+
 bool Referee::distant() const noexcept
 {
     return distant_;
@@ -196,17 +205,21 @@ void Referee::note(const Excuse &excuse, EventLevel level) const noexcept
 Real Referee::settle(Point &point, const stopping::Report &verified)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "settle");
-    const bool passed = feasible(verified);
     const Real objective = problem_.objective(point.x);
+    return hold(point, feasible(verified)).value_or(objective);
+}
+
+std::optional<Real> Referee::hold(Point &point, bool passed)
+{
     Point moved = point;
     clamp_into(problem_.variable_bounds(), moved.x);
-    const std::optional<Trial> settled = trial(moved);
-    if (!settled || (passed && settled->feasibility != stopping::Verdict::Passed))
+    const std::optional<Trial> held = trial(moved);
+    if (!held || (passed && held->feasibility != stopping::Verdict::Passed))
     {
-        return objective;
+        return std::nullopt;
     }
     point = std::move(moved);
-    return settled->objective;
+    return held->objective;
 }
 
 std::optional<Trial> Referee::trial(const Point &point)

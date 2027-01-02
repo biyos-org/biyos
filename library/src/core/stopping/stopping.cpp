@@ -239,10 +239,15 @@ Pick judged(const Entry &entry, const Tolerances &tolerances) noexcept
     return {.entry = &entry, .failed = !held, .violation = violation_of(entry)};
 }
 
+std::array<std::span<const Entry>, 3> limits_of(const Record &record) noexcept
+{
+    return {*record.bounds, *record.rows, record.complements};
+}
+
 Pick worst_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     Pick worst;
-    for (const std::span<const Entry> entries : {*record.bounds, *record.rows, record.complements})
+    for (const std::span<const Entry> entries : limits_of(record))
     {
         for (const Entry &entry : entries)
         {
@@ -475,7 +480,20 @@ Pull pull_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) 
 Real share_of(const Entry &entry, const Tolerances &tolerances) noexcept
 {
     const Real miss = violation_of(entry);
-    return miss > 0.0 ? miss / tolerances.allowance(bound_of(entry), entry.own) : 0.0;
+    return miss <= 0.0 ? 0.0 : miss / tolerances.allowance(bound_of(entry), entry.own);
+}
+
+Real share_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    Real worst = 0.0;
+    for (const std::span<const Entry> entries : limits_of(record))
+    {
+        for (const Entry &entry : entries)
+        {
+            worst = larger(worst, share_of(entry, tolerances));
+        }
+    }
+    return worst;
 }
 
 Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept

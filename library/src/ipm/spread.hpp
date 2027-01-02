@@ -7,6 +7,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/outcome.hpp"
 
+#include <optional>
 #include <vector>
 
 namespace biyos::ipm
@@ -20,6 +21,7 @@ class Spread final : public Exit
     Ruling judge(const Iterate &iterate) override;
     Claim appraise(const Outcome &outcome) override;
     bool refutes(const Iterate &point) override;
+    std::optional<Real> share(const Iterate &point) override;
     const Iterate &narrowed(const Iterate &iterate) noexcept;
 
   private:

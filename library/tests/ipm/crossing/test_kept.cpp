@@ -190,6 +190,12 @@ class Reading final : public Exit
         return point.x[0] > 0.0;
     }
 
+    std::optional<Real> share(const Iterate &point) override
+    {
+        pairs.push_back(biyos::to_index(point.w.size()));
+        return point.x[0];
+    }
+
     std::vector<Misses> misses;
     std::vector<Index> pairs;
 };
@@ -398,6 +404,7 @@ TEST_F(KeptTest, Spread)
     EXPECT_FALSE(exit.refutes(point));
     point.x[0] = 1.0;
     EXPECT_TRUE(exit.refutes(point));
+    EXPECT_EQ(exit.share(point), 1.0);
     EXPECT_NE(Blocks(form).size(), Blocks(wide).size());
-    EXPECT_EQ(referee.pairs, std::vector<Index>(2, Blocks(form).size()));
+    EXPECT_EQ(referee.pairs, std::vector<Index>(3, Blocks(form).size()));
 }

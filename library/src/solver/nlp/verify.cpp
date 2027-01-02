@@ -210,12 +210,17 @@ void Recheck::sharpen(std::span<const Real> x)
     }
 }
 
-void Recheck::take(const Point &point)
+stopping::Record Recheck::take(const Point &point)
 {
     sharpen(point.x);
     measure_.place(point.x);
     place(point.x, bounds_);
     place(values_, rows_);
+    stopping::Record record;
+    record.bounds = bounds_;
+    record.rows = rows_;
+    record.complements = measure_.entries();
+    return record;
 }
 
 Excuse Recheck::excuse() const noexcept
@@ -230,18 +235,19 @@ std::optional<Trial> Recheck::trial(const Point &point, stopping::Policy &policy
     {
         return std::nullopt;
     }
-    take(point);
-    stopping::Record record;
-    record.bounds = bounds_;
-    record.rows = rows_;
-    record.complements = measure_.entries();
     const stopping::Check &feasibility =
-        check_of(policy.decide(record, timing), stopping::kFeasibility);
+        check_of(policy.decide(take(point), timing), stopping::kFeasibility);
     if (std::isnan(feasibility.value))
     {
         return std::nullopt;
     }
     return Trial{.objective = objective, .feasibility = feasibility.verdict};
+}
+
+Real Recheck::share(const Point &point)
+{
+    problem_.rows(point.x, values_);
+    return stopping::share_of(take(point), tolerances_);
 }
 
 const stopping::Report &Recheck::verify(const Point &point,

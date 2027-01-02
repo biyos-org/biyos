@@ -90,6 +90,7 @@ class NodeSolve
 
         ipm::Ruling judge(const ipm::Iterate &iterate) override;
         bool refutes(const ipm::Iterate &iterate) override;
+        std::optional<Real> share(const ipm::Iterate &point) override;
 
       private:
         NodeSolve &solve_;

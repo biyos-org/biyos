@@ -574,16 +574,10 @@ Evidence Recorder::evidence(const Values &values, const Iterate &iterate, Timing
 Real Recorder::share(const Values &values, std::span<const Real> x) noexcept
 {
     place(values, x);
-    Real worst = 0.0;
-    for (const std::span<const Entry> entries :
-         {std::span<const Entry>(rows_), std::span<const Entry>(bounds_)})
-    {
-        for (const Entry &entry : entries)
-        {
-            worst = (std::max)(worst, stopping::share_of(entry, tolerances_));
-        }
-    }
-    return worst;
+    stopping::Record record;
+    record.bounds = bounds_;
+    record.rows = rows_;
+    return stopping::share_of(record, tolerances_);
 }
 
 stopping::Record Recorder::record(const Values &values,

@@ -314,6 +314,12 @@ class Harness : public testing::Test
         return judge.recheck.trial(point, judge.policy, timing);
     }
 
+    Real share(const Model &other, const Point &point)
+    {
+        Judge judge(other, env, lookup, slots_of(Stopping::Kkt));
+        return judge.recheck.share(point);
+    }
+
     Env env;
     Lookup lookup{env.options()};
     TimingTree tree;
@@ -879,6 +885,13 @@ TEST_F(VerifyTest, Complements)
     const Model linked = paired({});
     EXPECT_EQ(trial(linked, at(2.0, 0.0, {0.0, 0.0})).value().feasibility, Verdict::Passed);
     EXPECT_EQ(trial(linked, at(1.0, 1.0, {0.0, 0.0})).value().feasibility, Verdict::Failed);
+}
+
+TEST_F(VerifyTest, Share)
+{
+    const Model linked = paired({});
+    EXPECT_EQ(share(linked, at(2.0, 0.0, {0.0, 0.0})), 0.0);
+    EXPECT_EQ(share(linked, at(1.0, 1.0, {0.0, 0.0})), 1.0 / Tolerances(lookup).allowance(0.0, {}));
 }
 
 TEST_F(VerifyTest, Unused)

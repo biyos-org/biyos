@@ -55,11 +55,12 @@ class Recheck
                                    Timing timing);
     Excuse excuse() const noexcept;
     std::optional<Trial> trial(const Point &point, stopping::Policy &policy, Timing timing);
+    Real share(const Point &point);
     void hand_over(Point &point) const noexcept;
     bool distant() const noexcept;
 
   private:
-    void take(const Point &point);
+    stopping::Record take(const Point &point);
     void sharpen(std::span<const Real> x);
     bool blamed(const stopping::Report &report, std::span<const Real> multipliers) const;
     Real stationarity(const Point &point, std::span<const Real> lagrangian);

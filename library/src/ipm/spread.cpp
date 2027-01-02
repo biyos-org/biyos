@@ -100,6 +100,11 @@ bool Spread::refutes(const Iterate &point)
     return referee_->refutes(narrowed(point));
 }
 
+std::optional<Real> Spread::share(const Iterate &point)
+{
+    return referee_->share(narrowed(point));
+}
+
 const Iterate &Spread::narrowed(const Iterate &iterate) noexcept
 {
     std::ranges::copy(iterate.x, narrow_.x.begin());
