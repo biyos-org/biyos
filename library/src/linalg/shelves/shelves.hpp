@@ -101,10 +101,11 @@ class Shelves
     numeric::Store store_;
     std::vector<numeric::Stack> held_;
     std::vector<Lane> lanes_;
+    std::size_t top_lanes_ = 1;
     std::vector<numeric::Outcome> outcomes_;
     Index size_ = 0;
     Index nodes_ = 0;
-    bool task_lanes_ = false;
+    bool dedicated_ = false;
     bool ready_ = false;
 };
 

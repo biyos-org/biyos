@@ -80,8 +80,15 @@ Index bands_of(const Absorption &absorption) noexcept
 
 }
 
-Tiled::Tiled(Kernel &inner, Pool &pool, std::size_t threads) noexcept
-    : inner_(inner), pool_(pool), threads_(threads)
+std::size_t lanes_of(Shape target) noexcept
+{
+    const Offset strips = tiles_of(target.columns);
+    const Offset idle = kTile * strips * (strips - 1) / (2 * Offset{target.rows});
+    return to_size(strips - idle);
+}
+
+Tiled::Tiled(Kernel &inner, Pool &pool, std::size_t threads, std::size_t lanes) noexcept
+    : inner_(inner), pool_(pool), threads_(threads), lanes_(lanes)
 {
 }
 
@@ -90,9 +97,9 @@ Kernel::Capabilities Tiled::capabilities() const noexcept
     return inner_.capabilities();
 }
 
-std::size_t Tiled::lanes() const noexcept
+std::size_t Tiled::widest() const noexcept
 {
-    return (std::min)(threads_, kStrips);
+    return widest_;
 }
 
 void Tiled::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
@@ -138,9 +145,10 @@ void Tiled::do_absorb(const Absorption &absorption)
         Unchecked::absorb(inner_, absorption);
         return;
     }
+    widen(lanes_of({absorption.target.rows(), absorption.target.columns()}));
     Fault fault;
     Bands bands{.inner = inner_, .absorption = absorption, .count = count, .fault = fault};
-    pool_.run(lanes(), to_size(count), bands);
+    pool_.run(lanes_, to_size(count), bands);
     fault.raise();
 }
 
@@ -192,6 +200,8 @@ void Tiled::spread(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, bo
         Unchecked::update(inner_, target, l, w);
         return;
     }
+    const std::size_t count = to_size(tiles_of(target.columns()));
+    widen(lower ? lanes_of({target.rows(), target.columns()}) : count);
     Fault fault;
     Strips strips{.inner = inner_,
                   .target = target,
@@ -199,8 +209,14 @@ void Tiled::spread(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, bo
                   .w = w,
                   .lower = lower,
                   .fault = fault};
-    pool_.run(lanes(), to_size(tiles_of(target.columns())), strips);
+    pool_.run(lanes_, count, strips);
     fault.raise();
+}
+
+void Tiled::widen(std::size_t needed) noexcept
+{
+    widest_ = (std::max)(widest_, needed);
+    lanes_ = (std::min)(threads_, (std::max)(lanes_, widest_));
 }
 
 }
