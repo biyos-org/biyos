@@ -20,7 +20,7 @@ struct Regrowth
 struct Overrun
 {
     Offset quota;
-    Offset opened;
+    Offset growth;
 };
 
 struct Refusal

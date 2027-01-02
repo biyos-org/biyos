@@ -1,6 +1,8 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "linalg/numeric/pass.hpp"
+#include "linalg/symbolic/merge.hpp"
 
 #include <optional>
 
@@ -12,12 +14,13 @@ class Ladder
   public:
     static constexpr Real kLimit = 0.01;
 
-    void prepare(Offset planned) noexcept;
-    void serve(Offset solves, Offset least) noexcept;
-    void weigh(Offset strict) noexcept;
+    void prepare(const symbolic::Load &planned) noexcept;
+    void serve(Index sides, Offset solves) noexcept;
+    void weigh(const symbolic::Load &strict) noexcept;
     void climbed(Offset work, bool trusted) noexcept;
 
     Offset price() const noexcept;
+    numeric::Quota quota() const noexcept;
     bool dear() const noexcept;
 
     static std::optional<Real> first(Real u) noexcept;
@@ -25,13 +28,13 @@ class Ladder
     std::optional<Real> next(Real weak, std::optional<Real> drift, Real u) noexcept;
 
   private:
-    struct Mean
+    struct Recent
     {
-        Offset sum = 0;
-        Index count = 0;
+        std::optional<Offset> last;
+        std::optional<Offset> before;
 
-        void add(Offset work) noexcept;
-        Offset of(Offset unseen) const noexcept;
+        void add(Offset cost) noexcept;
+        Offset mean(Offset unseen) const noexcept;
     };
 
     Offset climb() const noexcept;
@@ -39,15 +42,18 @@ class Ladder
     Offset gain() const noexcept;
     Offset patience() const noexcept;
 
-    Offset planned_ = 0;
-    Offset strict_ = 0;
-    Offset solves_ = 0;
-    Offset excess_ = 0;
+    symbolic::Load planned_;
+    symbolic::Load strict_;
+    Offset work_ = 0;
     Offset waste_ = 0;
-    Mean good_;
-    Mean bad_;
+    Recent good_;
+    Recent bad_;
+    Recent side_;
+    Offset sides_ = 0;
+    Index idle_ = 0;
     Index streak_ = 0;
     Index overruns_ = 0;
+    Index losses_ = 0;
     bool trusted_ = false;
     bool weak_ = false;
     std::optional<Real> before_;

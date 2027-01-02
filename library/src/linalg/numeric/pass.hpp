@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/timing/deadline.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
@@ -15,6 +16,7 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
 
 #include <span>
@@ -34,6 +36,12 @@ struct Scratch
     void reserve(Index front, Index size);
 };
 
+struct Quota
+{
+    Offset growth = kLargestOffset;
+    Offset sides = 0;
+};
+
 struct Plan
 {
     const symbolic::Tree &tree;
@@ -41,7 +49,7 @@ struct Plan
     const Entries &entries;
     const Split &split;
     const Deadline *deadline;
-    Offset quota;
+    Quota quota;
 };
 
 struct Input
@@ -76,7 +84,7 @@ struct Outcome
     State state;
     Room need;
     Offset peak;
-    Offset opened;
+    symbolic::Load growth;
     Tally tally;
 };
 
@@ -136,7 +144,7 @@ class Pass
     Tools tools_;
     Index shelf_;
     Stack &stack_;
-    Offset opened_ = 0;
+    symbolic::Load growth_;
 };
 
 }

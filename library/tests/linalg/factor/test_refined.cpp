@@ -420,14 +420,34 @@ TEST_F(RefinedTest, Easy)
 TEST_F(RefinedTest, Served)
 {
     const Matrix a = easy();
-    const Block x = biyos::test::sides(a.pattern().size(), to_index(kMany));
-    const auto idle = analysed(a, true, {.costs = kSolving});
-    const auto served = analysed(a, true, {.costs = kSolving});
-    factored(*idle, faint());
-    factored(*served, faint());
-    solved(*served, faint(), x);
-    EXPECT_EQ(factored(*idle, a).delayed, 0);
-    EXPECT_GT(factored(*served, a).delayed, 0);
+    const Block many = biyos::test::sides(a.pattern().size(), 10);
+    const Block few = biyos::test::sides(a.pattern().size(), 2);
+    const auto solver = analysed(a, true, {.costs = kSolving});
+    solver->aim(Target::Other);
+    EXPECT_GT(factored(*solver, a).delayed, 0);
+    solved(*solver, a, many);
+    EXPECT_EQ(factored(*solver, faint()).delayed, 0);
+    solved(*solver, faint(), few);
+    int climbs = 0;
+    while (factored(*solver, a).delayed == 0 && climbs < kPatience)
+    {
+        solved(*solver, a, few);
+        ++climbs;
+    }
+    EXPECT_LT(climbs, kPatience);
+}
+
+TEST_F(RefinedTest, Checked)
+{
+    const Matrix a = easy();
+    const auto solver = analysed(a, true, {.costs = kSolving});
+    EXPECT_EQ(factored(*solver, faint()).delayed, 0);
+    int climbs = 0;
+    while (factored(*solver, a).delayed == 0 && climbs < kPatience)
+    {
+        ++climbs;
+    }
+    EXPECT_LT(climbs, kPatience);
 }
 
 TEST_F(RefinedTest, Closed)

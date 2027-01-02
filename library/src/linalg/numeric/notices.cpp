@@ -34,7 +34,7 @@ void describe(Event &event, const Overrun &overrun)
     event.module = "linalg";
     event.text = "factor over its quota";
     event.fields = {Field{.name = "quota", .value = text_of(overrun.quota)},
-                    Field{.name = "opened", .value = text_of(overrun.opened)}};
+                    Field{.name = "growth", .value = text_of(overrun.growth)}};
 }
 
 void describe(Event &event, const Refusal &refusal)

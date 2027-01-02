@@ -2,7 +2,6 @@
 
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/limits.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/climb/check.hpp"
 #include "linalg/climb/ladder.hpp"
@@ -10,7 +9,6 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/numeric/notices.hpp"
 #include "linalg/numeric/solve/substitution.hpp"
-#include "linalg/numeric/store.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/merge.hpp"
@@ -27,9 +25,9 @@ using symbolic::saturated_sum;
 
 void Climb::prepare(const Pattern &pattern, const symbolic::Tree &tree, int seed)
 {
-    costs_ = tree.costs;
-    ladder_.prepare(symbolic::cost_of(tree.nodes, costs_));
-    planned_ = symbolic::solving_of(tree.nodes, costs_);
+    planned_ = symbolic::load_of(tree.nodes, tree.costs);
+    load_.reset();
+    ladder_.prepare(planned_);
     check_.prepare(pattern.size(), seed);
     residue_.prepare(pattern.size(), pattern.entries());
 }
@@ -38,29 +36,31 @@ void Climb::run(const Attempt &attempt)
 {
     settle();
     const bool closed = !Ladder::first(attempt.job.input.settings.u);
-    const Offset quota = closed ? kLargestOffset : ladder_.price();
+    const numeric::Quota quota = closed ? numeric::Quota{} : ladder_.quota();
     const bool kept = (closed || !ladder_.dear()) && strict(attempt, quota);
     if (!kept && !rise(attempt))
     {
-        strict(attempt, kLargestOffset);
+        strict(attempt, {});
     }
     if (attempt.shelves.tally().claim != Report::Claim::None)
     {
-        solving_ = solving_of(attempt.shelves.store());
+        load_ = load_of(attempt.shelves);
     }
 }
 
 void Climb::settle()
 {
-    const Offset solves = saturated_product(solving_, passes_);
-    ladder_.serve(solves, saturated_product(planned_, sides_));
-    solving_ = 0;
+    if (load_)
+    {
+        ladder_.serve(sides_, saturated_product(load_->side, passes_));
+    }
+    load_.reset();
     sides_ = 0;
     passes_ = 0;
     corrections_ = 0;
 }
 
-bool Climb::strict(const Attempt &attempt, Offset quota)
+bool Climb::strict(const Attempt &attempt, const numeric::Quota &quota)
 {
     const Shelves &shelves = attempt.shelves;
     attempt.job.quota = quota;
@@ -70,13 +70,13 @@ bool Climb::strict(const Attempt &attempt, Offset quota)
     {
         return true;
     }
-    ladder_.weigh(shelves.opened());
+    ladder_.weigh(load_of(shelves));
     if (!shelves.spent())
     {
         return true;
     }
     announce(attempt.timing.stream,
-             numeric::Overrun{.quota = quota, .opened = shelves.opened()},
+             numeric::Overrun{.quota = quota.growth, .growth = shelves.growth().total(quota.sides)},
              EventLevel::Debug);
     return false;
 }
@@ -86,7 +86,7 @@ bool Climb::rise(const Attempt &attempt)
     const Shelves &shelves = attempt.shelves;
     const Real u = attempt.job.input.settings.u;
     std::optional<Real> &weak = attempt.job.input.settings.weak;
-    attempt.job.quota = kLargestOffset;
+    attempt.job.quota = {};
     weak = Ladder::first(u);
     Offset work = 0;
     while (weak)
@@ -98,8 +98,7 @@ bool Climb::rise(const Attempt &attempt)
         }
         const Index pivots = shelves.tally().counts.weak;
         const Verdict verdict = check_.of(attempt);
-        const Offset checked = saturated_product(solving_of(shelves.store()), verdict.solves);
-        work = saturated_sum(work, saturated_sum(shelves.opened(), checked));
+        work = saturated_sum(work, load_of(shelves).total(verdict.solves));
         if (verdict.drift && *verdict.drift <= Ladder::kLimit)
         {
             corrections_ = Ladder::corrections(*verdict.drift);
@@ -145,15 +144,11 @@ void Climb::solve(const Pattern &pattern,
     }
 }
 
-Offset Climb::solving_of(const numeric::Store &store) const noexcept
+symbolic::Load Climb::load_of(const Shelves &shelves) const noexcept
 {
-    Offset work = 0;
-    for (Index node = 0; node < store.nodes(); ++node)
-    {
-        const numeric::Panel &panel = store.panel(node);
-        work = saturated_sum(work, symbolic::solving_of(panel.front, panel.count, costs_));
-    }
-    return work;
+    symbolic::Load load = planned_;
+    load.add(shelves.growth());
+    return load;
 }
 
 }
