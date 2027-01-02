@@ -104,6 +104,7 @@ using biyos::test::failure;
 using biyos::test::registered;
 using Role = biyos::stopping::StoppingTest;
 
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kLargest = (std::numeric_limits<Real>::max)();
 constexpr std::array<Real, 2> kSenses{1.0, -1.0};
 constexpr std::array<Real, 1> kFifty{50.0};
@@ -175,6 +176,17 @@ std::unique_ptr<Env> solver_env()
     auto env = std::make_unique<Env>();
     biyos::solver::add_bricks(env->registry(), env->pool());
     return env;
+}
+
+Record limited(std::span<const Entry> bounds,
+               std::span<const Entry> rows,
+               std::span<const Entry> complements)
+{
+    Record record;
+    record.bounds = bounds;
+    record.rows = rows;
+    record.complements = complements;
+    return record;
 }
 
 Record filled(const Deadline &deadline)
@@ -1080,6 +1092,31 @@ TEST(SlacknessTest, Share)
     EXPECT_EQ(share_of(inside, tolerances), 0.0);
     const Entry open{.value = 6.0, .lower = -kInfinity, .upper = kInfinity, .own = own};
     EXPECT_EQ(share_of(open, tolerances), 0.0);
+    const Entry undefined{.value = kNan, .lower = 5.0, .upper = 8.0, .own = own};
+    EXPECT_TRUE(std::isnan(share_of(undefined, tolerances)));
+}
+
+TEST(SlacknessTest, WorstShare)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    const Band own{.absolute = 1.0, .relative = 0.0};
+    const std::array held{Entry{.value = 0.5, .lower = 0.0, .upper = 1.0, .own = own}};
+    for (const Real miss : {2.0, kNan})
+    {
+        SCOPED_TRACE(miss);
+        const std::array missed{Entry{.value = -miss, .lower = 0.0, .upper = 1.0, .own = own}};
+        const std::array records{limited(missed, held, held),
+                                 limited(held, missed, held),
+                                 limited(held, held, missed)};
+        for (const Record &record : records)
+        {
+            const Real share = share_of(record, tolerances);
+            EXPECT_EQ(std::isnan(share), std::isnan(miss));
+            EXPECT_FALSE(share < miss);
+        }
+    }
+    EXPECT_EQ(share_of(limited(held, held, held), tolerances), 0.0);
 }
 
 TEST_P(StoppingTest, Unfilled)

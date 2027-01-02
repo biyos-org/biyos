@@ -210,6 +210,11 @@ bool NodeSolve::Judge::refutes(const ipm::Iterate &iterate)
     return solve_.bound_.refutation(node, timing_).has_value();
 }
 
+std::optional<Real> NodeSolve::Judge::share(const ipm::Iterate &point)
+{
+    return referee_.share(point);
+}
+
 NodeResult NodeSolve::solve(const tree::Box &box, const Deadline &deadline, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "node");

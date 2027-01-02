@@ -45,6 +45,9 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
 using biyos::ipm::Blocks;
+using biyos::ipm::Bounds;
+using biyos::ipm::Evidence;
+using biyos::ipm::Extent;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
@@ -52,6 +55,7 @@ using biyos::ipm::measure_noise;
 using biyos::ipm::measure_rounding;
 using biyos::ipm::primal;
 using biyos::ipm::Problem;
+using biyos::ipm::Proof;
 using biyos::ipm::Recorder;
 using biyos::ipm::Relaxed;
 using biyos::ipm::Residuals;
@@ -139,7 +143,18 @@ Quadratic unbounded(Real coefficient)
     return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
 }
 
-Quadratic crossed(Bound box = {.lower = -kInfinity, .upper = kInfinity})
+class Edged final : public Quadratic
+{
+  public:
+    using Quadratic::Quadratic;
+
+    std::vector<Extent> extents(const Bounds &) const override { return edges; }
+
+    std::vector<Extent> edges;
+};
+
+template <class Kind = Quadratic>
+Kind crossed(Bound box = {.lower = -kInfinity, .upper = kInfinity})
 {
     const std::vector<Bound> variables{box};
     const std::vector<Row> rows{
@@ -276,7 +291,7 @@ class ResidualTest : public testing::Test
         std::vector<Real> bounds;
     };
 
-    Real share(Problem &problem, const Point &point)
+    Evidence evidence(Problem &problem, const Point &point)
     {
         Form built = form(problem);
         const Blocks pairs(built);
@@ -288,8 +303,15 @@ class ResidualTest : public testing::Test
         iterate.x = point.x;
         iterate.lambda = point.rows;
         pairs.take(point.bounds, none, iterate.w);
-        return judge.share(values, iterate);
+        return judge.evidence(values, iterate, timing);
     }
+
+    Evidence evidence(Problem &problem, Real x, const std::vector<Real> &rows)
+    {
+        return evidence(problem, {.x = {x}, .rows = rows, .bounds = {0.0}});
+    }
+
+    Real share(Problem &problem, const Point &point) { return evidence(problem, point).share(); }
 
     Real share(Problem &problem, const std::vector<Real> &x)
     {
@@ -362,6 +384,103 @@ TEST_F(ResidualTest, Inexact)
                     3.0,
                     1e-6);
     }
+}
+
+TEST_F(ResidualTest, Fall)
+{
+    Quadratic problem = crossed();
+    EXPECT_NEAR(evidence(problem, 3.0, {-1.0, 1.5}).fall, 1.5, kRounding);
+    EXPECT_NEAR(evidence(problem, 0.5, {-1.0, 1.5}).fall, 0.5, kRounding);
+    EXPECT_NEAR(evidence(problem, -3.0, {-1.5, 1.0}).fall, 1.5, kRounding);
+    EXPECT_EQ(evidence(problem, 2.0, {-1.0, 1.0}).fall, 0.0);
+}
+
+TEST_F(ResidualTest, FallSides)
+{
+    Quadratic problem = crossed({.lower = 0.0, .upper = 1.0});
+    const Real spare = allowance(1.0);
+    for (const Real bound : {-1.0, 0.0, 1.0})
+    {
+        const Evidence up = evidence(problem, {.x = {0.75}, .rows = {1.0, 1.0}, .bounds = {bound}});
+        const Evidence down =
+            evidence(problem, {.x = {0.75}, .rows = {-1.0, 0.5}, .bounds = {bound}});
+        EXPECT_NEAR(up.fall, 2.0 * (0.25 + spare), kRounding);
+        EXPECT_NEAR(down.fall, 0.5 * (0.75 + spare), kRounding);
+    }
+    EXPECT_NEAR(evidence(problem, 1.0, {1.0, 0.0}).fall, spare, kRounding);
+}
+
+TEST_F(ResidualTest, FallScaled)
+{
+    Quadratic problem = crossed({.lower = -kLarge, .upper = kLarge});
+    EXPECT_NEAR(evidence(problem, 3.0, {-1.0, 1.5}).fall, 1.5, kRounding);
+    EXPECT_NEAR(evidence(problem, 3.0, {-1.5, 1.0}).fall, 1.5, kRounding);
+}
+
+TEST_F(ResidualTest, FallOpen)
+{
+    const Real spare = allowance(1.0);
+    Quadratic above = crossed({.lower = -kInfinity, .upper = 1.0});
+    EXPECT_NEAR(evidence(above, 0.75, {1.0, 1.0}).fall, 2.0 * (0.25 + spare), kRounding);
+    EXPECT_NEAR(evidence(above, 0.75, {-1.0, 0.5}).fall, 0.5, kRounding);
+    Quadratic below = crossed({.lower = 0.0, .upper = kInfinity});
+    EXPECT_NEAR(evidence(below, 0.75, {1.0, 1.0}).fall, 2.0, kRounding);
+    EXPECT_NEAR(evidence(below, 0.75, {-1.0, 0.5}).fall, 0.5 * (0.75 + spare), kRounding);
+}
+
+TEST_F(ResidualTest, FallEdge)
+{
+    constexpr Real kRoom = 2e-7;
+    Edged problem = crossed<Edged>({.lower = 0.0, .upper = 1.0});
+    problem.edges = {{.lower = -kRoom, .upper = 1.0 + kRoom}};
+    EXPECT_NEAR(evidence(problem, 0.75, {1.0, 1.0}).fall, 2.0 * (0.25 + kRoom), kRounding);
+    EXPECT_NEAR(evidence(problem, 0.75, {-1.0, 0.5}).fall, 0.5 * (0.75 + kRoom), kRounding);
+}
+
+TEST_F(ResidualTest, FallNarrow)
+{
+    constexpr Real kWidth = 0.5;
+    Quadratic problem = crossed({.lower = -kLarge, .upper = -kLarge + kWidth});
+    const Evidence narrow = evidence(problem, -kLarge, {0.0, 1.0});
+    const Real reach = kWidth + allowance(kLarge - kWidth);
+    EXPECT_NEAR(narrow.fall / reach, 1.0, kRounding);
+    EXPECT_EQ(narrow.proof(), Proof::Local);
+}
+
+TEST_F(ResidualTest, FallExact)
+{
+    constexpr Real kLeft = 0x1p-55;
+    std::vector<Row> rows;
+    for (const Real coefficient : {0.1, 0.2, -0.3})
+    {
+        rows.push_back({.function = {.linear = {coefficient}, .quadratic = {}},
+                        .bound = {.lower = 1.0, .upper = kInfinity}});
+    }
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    Quadratic problem({.linear = {1.0}, .quadratic = {}}, variables, rows);
+    EXPECT_EQ(evidence(problem, kLarge, {1.0, 1.0, 1.0}).fall, kLeft * kLarge);
+    EXPECT_EQ(evidence(problem, kLarge, {3.0, 0.0, 1.0}).fall, kLeft * kLarge);
+}
+
+TEST_F(ResidualTest, FallSupported)
+{
+    const Row row{.function = {.linear = {1.0}, .quadratic = {}},
+                  .bound = {.lower = 1.0, .upper = kInfinity}};
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    Quadratic problem({.linear = {1.0}, .quadratic = {}}, variables, std::vector<Row>{row, row});
+    EXPECT_EQ(evidence(problem, kLarge, {1.0, -0.5}).fall, kLarge);
+}
+
+TEST_F(ResidualTest, Proof)
+{
+    Quadratic problem = crossed();
+    EXPECT_EQ(evidence(problem, 3.0, {-1.0, 1.0}).proof(), Proof::Local);
+    EXPECT_EQ(evidence(problem, 1.0, {0.0, 1.0}).proof(), Proof::Local);
+    EXPECT_EQ(evidence(problem, 3.0, {0.0, 1.0}).proof(), Proof::Open);
+    EXPECT_EQ(evidence(problem, 5.0, {0.0, 1.0}).proof(), Proof::Local);
+    const Real spare = allowance(5.0);
+    EXPECT_EQ(evidence(problem, 2.5 - 0.25 * spare, {0.0, 1.0}).proof(), Proof::Open);
+    EXPECT_EQ(evidence(problem, 2.5 - spare, {0.0, 1.0}).proof(), Proof::Local);
 }
 
 TEST_F(ResidualTest, Unsupported)

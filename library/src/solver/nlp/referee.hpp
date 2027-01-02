@@ -62,6 +62,7 @@ class Referee final : public ipm::Exit
             Timing timing);
 
     ipm::Ruling judge(const ipm::Iterate &iterate) override;
+    std::optional<Real> share(const ipm::Iterate &iterate) override;
     bool distant() const noexcept;
     const Point &recover(const ipm::Iterate &iterate);
     const Point &recover(const ipm::Outcome &outcome);
@@ -78,6 +79,7 @@ class Referee final : public ipm::Exit
                                    stopping::Misses misses,
                                    stopping::Policy &policy);
     std::optional<Trial> trial(const Point &point);
+    std::optional<Real> hold(Point &point, bool passed);
 
     ipm::Problem &problem_;
     const presolve::Reduction &reduction_;

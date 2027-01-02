@@ -96,6 +96,16 @@ bool Exit::refutes(const Iterate &)
     return false;
 }
 
+std::optional<Real> Exit::share(const Iterate &)
+{
+    return std::nullopt;
+}
+
+Proof Exit::prove(const Iterate &)
+{
+    return Proof::Local;
+}
+
 Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
 {
     return {.solver = registry.select<LinearSolver>(lookup),
@@ -209,6 +219,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Span span, Exit &exit)
     progress_.mode = roles_.barrier->mode();
     restart(false);
     trouble_ = false;
+    refusals_.clear();
     exit_ = &exit;
     exited_ = false;
     if (!descended_)
@@ -254,7 +265,7 @@ bool Engine::opened()
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "iteration");
     check();
-    return report_->status == TerminationStatus::NotSolved && advanced();
+    return !concluded() && advanced();
 }
 
 bool Engine::next()
@@ -280,6 +291,7 @@ bool Engine::decided()
 bool Engine::exited()
 {
     exited_ = exit_ != nullptr && exit_->judge(iterate_).accepted;
+    refused_ = refused_ && !exited_;
     return exited_;
 }
 
@@ -291,13 +303,39 @@ bool Engine::admitted()
 
 bool Engine::refuses()
 {
-    return report_->claim != Claim::None && stopping::detection_of(*report_) == nullptr &&
-           !admitted();
+    if (report_->claim == Claim::None || stopping::detection_of(*report_) != nullptr)
+    {
+        return false;
+    }
+    return exit_ == nullptr ? !admitted() : !proved();
+}
+
+bool Engine::proved()
+{
+    if (exit_->prove(iterate_) != Proof::Open)
+    {
+        return true;
+    }
+    const Refusal refusal{.measures = line_.lagrangian(), .shift = progress_.delta};
+    if (!refusals_.yield(refusal, progress_.mu))
+    {
+        fail("the violation stops falling before a stationary point");
+    }
+    return false;
 }
 
 bool Engine::concluded()
 {
     refused_ = refuses();
+    if (trouble_)
+    {
+        return true;
+    }
+    if (refused_ && exit_ != nullptr)
+    {
+        reweight();
+        check();
+    }
     return misses_ == Misses::Counted ? answered() : ended();
 }
 
@@ -823,9 +861,17 @@ bool Engine::searched(std::span<const Real> hessian)
 {
     target();
     rest_.watch(stopping::errors_of(measures_));
-    if (rest_.reached() && !lowered())
+    if (rest_.reached())
     {
-        return escaped("the last steps prove no progress");
+        discount();
+        if (rounded())
+        {
+            return false;
+        }
+        if (!lowered())
+        {
+            return escaped("the last steps prove no progress");
+        }
     }
     if (!directed())
     {
@@ -1101,11 +1147,6 @@ void Engine::discount()
 
 bool Engine::lowered()
 {
-    discount();
-    if (rounded())
-    {
-        return false;
-    }
     Subproblem rest = subproblem();
     rest.stationarity =
         stationarity_of(residuals_.dual, rounding_.dual) / measures_.stationarity.scale;
@@ -1124,6 +1165,8 @@ bool Engine::rounded()
         return false;
     }
     report_ = &policy_.decide(recorder_.beyond(record_, residuals_, rounding_), timing_);
+    refused_ = refuses();
+    trouble_ = refused_;
     return stopping::converged(*report_);
 }
 
@@ -1221,6 +1264,7 @@ bool Engine::restored(std::string_view text)
     const Target target{
         .line = line_,
         .goal = {.globalization = *roles_.globalization, .theta = corner.theta, .mu = progress_.mu},
+        .recorder = recorder_,
         .referee = referee_};
     const Span span{.first = iteration_, .last = last()};
     const Resumed resumed = recovery_->run(entry, span, target);
@@ -1240,7 +1284,7 @@ bool Engine::restored(std::string_view text)
 void Engine::stopped(Claim claim)
 {
     const bool converged = claim != Claim::None;
-    if (converged)
+    if (converged || nearer())
     {
         leave();
     }
@@ -1259,6 +1303,18 @@ void Engine::stopped(Claim claim)
         return;
     }
     stuck("the restoration phase stopped without an acceptable point");
+}
+
+bool Engine::nearer()
+{
+    const auto &[point, values] = recovery_->land();
+    return share_at(values, point) < share_at(values_, iterate_);
+}
+
+Real Engine::share_at(const Values &values, const Iterate &point)
+{
+    const std::optional<Real> whole = referee_ == nullptr ? std::nullopt : referee_->share(point);
+    return whole ? *whole : recorder_.share(values, point.x);
 }
 
 bool Engine::violated()
@@ -1301,7 +1357,7 @@ void Engine::missed()
     recovery_->multipliers(iterate_);
     if (form_.slices().empty())
     {
-        share_ = recorder_.share(values_, iterate_);
+        share_ = recorder_.evidence(values_, iterate_, timing_).share();
     }
 }
 

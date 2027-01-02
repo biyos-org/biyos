@@ -110,8 +110,10 @@ using biyos::test::cone;
 using biyos::test::Counting;
 using biyos::test::equality;
 using biyos::test::failure;
+using biyos::test::faint;
 using biyos::test::Function;
 using biyos::test::Quadratic;
+using biyos::test::receding;
 using biyos::test::Row;
 using biyos::test::Shaped;
 using biyos::test::tables;
@@ -127,6 +129,7 @@ constexpr Real kSolution = 1e-7;
 constexpr Real kCentred = 0.1;
 constexpr Real kLowered = 1e-3;
 constexpr Real kFar = 1e6;
+constexpr Real kAway = 1e5;
 constexpr Real kShrink = 0.9;
 constexpr Real kLoose = 1e-2;
 constexpr Real kMissed = 5e-3;
@@ -140,6 +143,7 @@ using Texts = std::vector<std::string>;
 const std::string kLineSearch = "the line search found no acceptable step";
 const std::string kInertia = "the KKT matrix has the wrong inertia";
 const std::string kStopped = "the restoration phase stopped without an acceptable point";
+const std::string kStalls = "the violation stops falling before a stationary point";
 const std::string kStarts = "restoration starts";
 const std::string kEnds = "restoration ends";
 const std::vector<Real> kCorner{3.0, 3.0};
@@ -816,6 +820,56 @@ TEST_F(RestorationTest, Reweighted)
     EXPECT_NEAR(elastic.objective(y), Feasibility::kPenalty + proximity, kClose);
 }
 
+TEST_F(RestorationTest, Recentred)
+{
+    Quadratic problem = trailing();
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Problem &elastic = *feasibility.prepare(form, timing);
+    const Form inner_form = Form::build(elastic, lookup, timing);
+    const Iterate point(form.counts(), Blocks(form).size());
+    Iterate inner(inner_form.counts(), Blocks(inner_form).size());
+    const std::vector<Real> residual{1.0, 0.0};
+    EXPECT_EQ(feasibility.start({.point = point, .residual = residual, .mu = 1.0}, inner), 1.0);
+    inner.x = {4.0, 0.5, 1.0, 1.0, 1.0, 1.0};
+    feasibility.recentre(inner, kInfinity);
+    EXPECT_TRUE(elastic.reweight({.mu = 1.0}, inner.x));
+    EXPECT_FALSE(elastic.reweight({.mu = 1.0}, inner.x));
+    std::vector<Real> gradient(inner.x.size());
+    elastic.gradient(std::vector<Real>{5.0, 1.5, 0.0, 0.0, 0.0, 0.0}, gradient);
+    EXPECT_NEAR(gradient[0], 1.0 / 16.0, kExact);
+    EXPECT_NEAR(gradient[1], 1.0, kExact);
+    feasibility.recentre(inner, kInfinity);
+    feasibility.start({.point = point, .residual = residual, .mu = 1.0}, inner);
+    EXPECT_FALSE(elastic.reweight({.mu = 1.0}, inner.x));
+}
+
+TEST_F(RestorationTest, Weighed)
+{
+    Quadratic problem = trailing();
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Problem &elastic = *feasibility.prepare(form, timing);
+    const Form inner_form = Form::build(elastic, lookup, timing);
+    const Iterate point(form.counts(), Blocks(form).size());
+    Iterate inner(inner_form.counts(), Blocks(inner_form).size());
+    const std::vector<Real> residual{1.0, 0.0};
+    const std::vector<Real> x{1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+    std::vector<Real> gradient(x.size());
+    for (const auto &[excess, weight] :
+         {std::pair{-4.0, 0.0}, {0.4, 0.1}, {2.0, 0.5}, {8.0, 1.0}, {0.4, 0.1}})
+    {
+        feasibility.recentre(inner, excess);
+        EXPECT_TRUE(elastic.reweight({.mu = 1.0}, x));
+        elastic.gradient(x, gradient);
+        EXPECT_NEAR(gradient[0], weight, kExact) << excess;
+    }
+    feasibility.start({.point = point, .residual = residual, .mu = 1.0}, inner);
+    elastic.reweight({.mu = 1.0}, x);
+    elastic.gradient(x, gradient);
+    EXPECT_NEAR(gradient[0], 1.0, kExact);
+}
+
 TEST_F(RestorationTest, Trial)
 {
     Shaped problem;
@@ -1125,6 +1179,47 @@ TEST_F(RestorationTest, Limited)
     EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
     EXPECT_EQ(outcome.report.claim, Claim::None);
     EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+}
+
+TEST_F(RestorationTest, Nearest)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = receding(0.0);
+    Real least = kInfinity;
+    for (Index limit = 0; limit < 16; ++limit)
+    {
+        options.set_int(Option::IterationLimit, limit);
+        const Outcome outcome = solve(problem, {kAway, 1.0 / kAway}, "feasibility");
+        const std::vector<Real> &x = outcome.iterate.x;
+        const Real missed = (std::max)(std::abs(x[0] * x[1] - 1.0), x[1]);
+        EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+        EXPECT_LE(missed, 1.0 / kAway) << limit;
+        least = (std::min)(least, missed);
+    }
+    EXPECT_LT(least, 0.5 / kAway);
+}
+
+TEST_F(RestorationTest, Stalled)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = receding(0.0);
+    const Outcome outcome = solve(problem, {kAway, 1.0 / kAway}, "lowered");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(texts(messages, EventLevel::Warning), (Texts{kStalls, kStopped}));
+    EXPECT_GT(timed(tree, "evidence"), 0U);
+}
+
+TEST_F(RestorationTest, Faint)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = faint();
+    const Outcome outcome = solve(problem, {0.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(outcome.report.claim, Claim::Local);
 }
 
 TEST_F(RestorationTest, Unconfirmed)

@@ -375,6 +375,18 @@ TEST_F(LineTest, Measured)
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}}));
 }
 
+TEST_F(LineTest, Lagrangian)
+{
+    scene.iterate.lambda = {-2.0, 0.5};
+    const Measures now = scene.line.current(kMu);
+    const Measures found = scene.line.lagrangian();
+    const Reals &missed = scene.residuals.primal;
+    EXPECT_DOUBLE_EQ(found.objective, now.objective + 2.0 * missed[0] - 0.5 * missed[1]);
+    EXPECT_DOUBLE_EQ(found.barrier, now.barrier);
+    EXPECT_DOUBLE_EQ(found.noise.phi, now.noise.phi + scene.line.price() * now.noise.theta);
+    EXPECT_GT(found.noise.phi, now.noise.phi);
+}
+
 TEST_F(LineTest, Unmoved)
 {
     Iterate direction = along(form, blocks);

@@ -354,6 +354,42 @@ Quadratic tables()
     return {objective, variables, rows};
 }
 
+Quadratic flat()
+{
+    const std::vector<Bound> variables(2, {.lower = -kInfinity, .upper = kInfinity});
+    return {{.linear = {0.0, 0.0}, .quadratic = {1.0, 0.0, 0.0, 0.0}}, variables, {}};
+}
+
+Quadratic inexact()
+{
+    const std::vector<Bound> variables(2, {.lower = -kInfinity, .upper = kInfinity});
+    const Row row{.function = {.linear = {0.1, 0.2}, .quadratic = {}},
+                  .bound = {.lower = 0.3, .upper = 0.3, .own = {.absolute = 0.0, .relative = 0.0}}};
+    return {{.linear = {0.0, 0.0}, .quadratic = {}}, variables, std::vector<Row>{row}};
+}
+
+Quadratic faint()
+{
+    constexpr Real kFaint = 1e-7;
+    constexpr Real kBand = 1e-12;
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const Row row{.function = {.linear = {-2.0 * kFaint}, .quadratic = {2.0 * kFaint}},
+                  .bound = {.lower = -kInfinity,
+                            .upper = -kFaint - 2.0 * kBand,
+                            .own = {.absolute = kBand, .relative = 0.0}}};
+    return {{.linear = {1e-3}, .quadratic = {}}, variables, std::vector<Row>{row}};
+}
+
+Quadratic receding(Real side)
+{
+    const Function product{.linear = {0.0, 0.0}, .quadratic = {0.0, 1.0, 1.0, 0.0}};
+    const std::vector<Row> rows{{.function = product, .bound = {.lower = 1.0, .upper = 1.0}},
+                                {.function = {.linear = {0.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = side}}};
+    const std::vector<Bound> variables(2, {.lower = -kInfinity, .upper = kInfinity});
+    return {{.linear = {0.0, 0.0}, .quadratic = {}}, variables, rows};
+}
+
 void cone(Shaped &shaped)
 {
     shaped.size = {.variables = 3, .rows = 3};

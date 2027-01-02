@@ -197,10 +197,12 @@ class Elastic final : public Problem
     std::span<const Conic> cones() const override;
 
     Form &form() noexcept;
-    void center(std::span<const Real> x, Real mu) noexcept;
+    void start(std::span<const Real> x, Real mu) noexcept;
+    void recentre(std::span<const Real> x, Real excess) noexcept;
 
   private:
     void relax(std::span<const Real> x, std::span<Real> values) const noexcept;
+    void center(std::span<const Real> x) noexcept;
 
     Form &form_;
     std::size_t count_;
@@ -213,6 +215,8 @@ class Elastic final : public Problem
     std::vector<Real> reference_;
     std::vector<Real> scale_;
     Real zeta_ = 0.0;
+    Real ceiling_ = kInfinity;
+    bool moved_ = false;
 };
 
 Elastic::Elastic(Form &form)
@@ -327,8 +331,9 @@ bool Elastic::weighted() const
 
 bool Elastic::reweight(const Standing &standing, std::span<const Real>)
 {
-    const Real zeta = std::sqrt(standing.mu);
-    return !identical(std::exchange(zeta_, zeta), zeta);
+    const Real zeta = (std::min)(ceiling_, std::sqrt(standing.mu));
+    const bool changed = !identical(std::exchange(zeta_, zeta), zeta);
+    return std::exchange(moved_, false) || changed;
 }
 
 std::vector<Extent> Elastic::extents(const Bounds &) const
@@ -356,15 +361,29 @@ Form &Elastic::form() noexcept
     return form_;
 }
 
-void Elastic::center(std::span<const Real> x, Real mu) noexcept
+void Elastic::start(std::span<const Real> x, Real mu) noexcept
+{
+    center(x);
+    zeta_ = std::sqrt(mu);
+    ceiling_ = kInfinity;
+    moved_ = false;
+}
+
+void Elastic::recentre(std::span<const Real> x, Real excess) noexcept
+{
+    center(x);
+    ceiling_ = (std::max)(0.0, excess) / (2.0 * static_cast<Real>(count_));
+    moved_ = true;
+}
+
+void Elastic::center(std::span<const Real> x) noexcept
 {
     for (std::size_t j = 0; j < count_; ++j)
     {
-        const Real damping = (std::min)(1.0, 1.0 / std::abs(x[j]));
+        const Real damping = 1.0 / Tolerances::scale_of(x[j]);
         reference_[j] = x[j];
         scale_[j] = damping * damping;
     }
-    zeta_ = std::sqrt(mu);
 }
 
 Feasibility::Feasibility() = default;
@@ -388,7 +407,7 @@ Real Feasibility::do_start(const Entry &entry, Iterate &inner)
     const std::span<const Real> w = entry.point.w;
     const std::span<Real> x = inner.x;
     const std::span<Real> z = inner.w;
-    elastic_->center(entry.point.x, mu);
+    elastic_->start(entry.point.x, mu);
     push(entry.point.x, form.relaxed().x, x.first(count));
     push(entry.point.s, form.relaxed().s, inner.s);
     std::ranges::fill(inner.lambda, 0.0);
@@ -426,6 +445,11 @@ void Feasibility::do_multipliers(const Iterate &inner, Iterate &outer)
     std::ranges::copy(inner.lambda, outer.lambda.begin());
     std::ranges::copy(z.first(lower), w.begin());
     std::ranges::copy(z.subspan(lower + elastic), w.subspan(lower).begin());
+}
+
+void Feasibility::do_recentre(const Iterate &inner, Real excess)
+{
+    elastic_->recentre(inner.x, excess);
 }
 
 }

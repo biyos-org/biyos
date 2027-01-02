@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
@@ -9,6 +10,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <vector>
@@ -84,6 +86,24 @@ void measure_rounding(const Form &form,
                       const Iterate &iterate,
                       Residuals &rounding) noexcept;
 
+enum class Proof
+{
+    Global,
+    Local,
+    Open
+};
+
+struct Evidence
+{
+    stopping::Pull pull;
+    stopping::Pull rows;
+    Real fall = 0.0;
+
+    Real share() const noexcept;
+    Real excess() const noexcept;
+    Proof proof() const noexcept;
+};
+
 class Recorder
 {
   public:
@@ -101,7 +121,7 @@ class Recorder
     const Parts &net() const noexcept;
     std::span<const Real> loose(std::span<const Real> lambda) noexcept;
     stopping::Gaps priced(const Iterate &prices) noexcept;
-    Real share(const Values &values, const Iterate &iterate) noexcept;
+    Evidence evidence(const Values &values, const Iterate &iterate, Timing timing);
     Real share(const Values &values, std::span<const Real> x) noexcept;
 
   private:
@@ -116,6 +136,7 @@ class Recorder
     stopping::Gaps gaps_of(const Parts &net, std::span<const Real> lambda) const noexcept;
     Real support() const noexcept;
     stopping::Ray ray_of(const Values &values, const Iterate &iterate) noexcept;
+    Real slope_of(const Values &values, std::size_t variable);
 
     const Form &form_;
     const Blocks &blocks_;
@@ -131,6 +152,7 @@ class Recorder
     std::vector<Real> margins_;
     std::vector<Real> loose_;
     Farkas farkas_;
+    ExactSum sum_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;
     std::vector<stopping::Entry> near_;

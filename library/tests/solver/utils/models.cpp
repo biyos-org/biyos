@@ -457,6 +457,45 @@ Model underflowing()
     return model;
 }
 
+Model receding()
+{
+    constexpr Index kRows = 10;
+    constexpr Real kMiss = 1.15e-5;
+    constexpr Real kFar = 100.0;
+    const std::array<Index, 2> shares{kRows, kRows + 1};
+    Model model;
+    std::vector<Offset> starts{0};
+    std::vector<Index> functions;
+    std::vector<Offset> roots;
+    std::vector<Constraint> rows;
+    for (Index i = 0; i < kRows; ++i)
+    {
+        model.add_variables(std::array{continuous(0.01, kInfinity)});
+        model.set_starts(Family::Variable, std::array{i}, std::array{kFar});
+        const std::array x{model.add_variable_node(i)};
+        const std::array ratio{model.add_node(BIYOS_OP_SUM, x, std::array{0.0, 1.0 / kFar})};
+        roots.push_back(model.add_node(BIYOS_OP_CPOW, ratio, std::array{-2.0}));
+        functions.push_back(i + 1);
+        rows.push_back({.function = i + 1, .lower = -kInfinity, .upper = 0.0});
+        starts.push_back(0);
+    }
+    model.add_variables(std::array{continuous(0.0, kInfinity), continuous(0.0, kInfinity)});
+    model.set_starts(Family::Variable, shares, std::array{0.5, 0.5});
+    starts.insert(starts.end(), {0, 2, 4});
+    model.add_functions(std::vector<Real>(starts.size() - 1),
+                        starts,
+                        {{.variable = shares[0], .coefficient = 1.0},
+                         {.variable = shares[1], .coefficient = 1.0},
+                         {.variable = shares[0], .coefficient = 1.0},
+                         {.variable = shares[1], .coefficient = 1.0}});
+    model.attach_expressions(functions, roots);
+    rows.push_back({.function = kRows + 1, .lower = -kInfinity, .upper = 1.0});
+    rows.push_back({.function = kRows + 2, .lower = 1.0 + kMiss, .upper = kInfinity});
+    model.add_constraints(rows);
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model paired(const Pairing &pairing)
 {
     Model model;

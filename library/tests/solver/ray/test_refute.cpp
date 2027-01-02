@@ -84,6 +84,20 @@ Report claimed(Report report, const Model &model, Point &point)
     return report;
 }
 
+bool refuted(const Model &model, const Reals &rows)
+{
+    Harness harness(model);
+    const Deadline deadline(harness.lookup, harness.env.clock(), harness.env.interrupt());
+    const auto columns = biyos::to_size(model.n_variables());
+    Point point{.x = Reals(columns), .rows = rows, .bounds = Reals(columns)};
+    Claimant claimant(harness.model,
+                      harness.env.registry(),
+                      harness.lookup,
+                      deadline,
+                      harness.timing);
+    return claimant.refutes({.problem = harness.problem, .point = point, .objective = 0.0});
+}
+
 Claim claim_of(const Model &model, const Reals &rows)
 {
     const auto columns = biyos::to_size(model.n_variables());
@@ -122,6 +136,18 @@ Model opposed(Real sign, Real side)
     return model_of(opposites(sign, side));
 }
 
+Model paired(Real side)
+{
+    return model_of({
+        .variables = {continuous(0.0, 1.0), continuous(0.0, 1.0)},
+        .rows = {{.function = weighted({1.0, 0.0}), .lower = side}},
+        .relations = {{.function = variable(0),
+                       .lower = 0.0,
+                       .upper = kInfinity,
+                       .multiplier = variable(1)}},
+    });
+}
+
 }
 
 TEST(RefuteTest, Proved)
@@ -140,6 +166,17 @@ TEST(RefuteTest, Allowance)
         EXPECT_EQ(claim_of(ledge(1.0 + 1.5 * kAllowance, 1.0), {size}), Claim::Local) << size;
         EXPECT_EQ(claim_of(ledge(1.0 + 2.5 * kAllowance, 1.0), {size}), Claim::Global) << size;
     }
+}
+
+TEST(RefuteTest, Asked)
+{
+    for (const Real size : kSizes)
+    {
+        EXPECT_TRUE(refuted(ledge(1.0 + 2.5 * kAllowance, 1.0), {size})) << size;
+        EXPECT_FALSE(refuted(ledge(1.0 + 1.5 * kAllowance, 1.0), {size})) << size;
+    }
+    EXPECT_TRUE(refuted(opposed(1.0, 3.0), {-1.0, kSkew}));
+    EXPECT_FALSE(refuted(paired(2.0), {1.0}));
 }
 
 TEST(RefuteTest, Open)
@@ -235,15 +272,6 @@ TEST(RefuteTest, Uncorrected)
 
 TEST(RefuteTest, Relation)
 {
-    Equilibrium problem{
-        .variables = {continuous(0.0, 1.0), continuous(0.0, 1.0)},
-        .rows = {{.function = weighted({1.0, 0.0}), .lower = 2.0}},
-        .relations = {{.function = variable(0),
-                       .lower = 0.0,
-                       .upper = kInfinity,
-                       .multiplier = variable(1)}},
-    };
-    EXPECT_EQ(claim_of(model_of(problem), {1.0}), Claim::Global);
-    problem.rows.front().lower = 0.5;
-    EXPECT_EQ(claim_of(model_of(problem), {1.0}), Claim::Local);
+    EXPECT_EQ(claim_of(paired(2.0), {1.0}), Claim::Global);
+    EXPECT_EQ(claim_of(paired(0.5), {1.0}), Claim::Local);
 }

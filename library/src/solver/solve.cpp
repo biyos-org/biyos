@@ -243,6 +243,9 @@ class Appraiser final : public ipm::Exit
     }
 
     bool refutes(const ipm::Iterate &iterate) override;
+
+    std::optional<Real> share(const ipm::Iterate &point) override { return referee_.share(point); }
+
     Result result(const ipm::Outcome &outcome);
 
   private:
