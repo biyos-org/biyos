@@ -421,6 +421,7 @@ biyos_add_test(test_linalg
     linalg/quotient/test_elimination.cpp
     linalg/quotient/test_estimates.cpp
     linalg/quotient/test_graph.cpp
+    linalg/quotient/test_groups.cpp
     linalg/quotient/test_marks.cpp
     linalg/quotient/test_queue.cpp
     linalg/quotient/test_reads.cpp

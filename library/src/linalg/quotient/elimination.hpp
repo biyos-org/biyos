@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "linalg/quotient/estimates.hpp"
 #include "linalg/quotient/graph.hpp"
+#include "linalg/quotient/groups.hpp"
 #include "linalg/quotient/marks.hpp"
 #include "linalg/quotient/queue.hpp"
 #include "linalg/quotient/twins.hpp"
@@ -42,7 +43,6 @@ class Elimination
     void form(Index pivot);
     bool outside(Index node) const;
     Index gather(std::span<const Index> nodes, std::span<Index> into, Index count);
-    Index weight_of(std::span<const Index> nodes) const;
     void absorb(Index pivot);
     void inspect(Index pivot, Index element);
     void touch(Index pivot, Index pivots);
@@ -65,16 +65,14 @@ class Elimination
     void finish();
 
     Graph graph_;
+    Groups groups_;
     Queue queue_;
     Twins twins_;
     Watches watches_;
     Estimates estimates_;
     Marks inside_;
     Marks scanned_;
-    std::vector<Index> weight_;
     std::vector<Offset> external_;
-    std::vector<Index> next_;
-    std::vector<Index> last_;
     std::span<Index> order_;
     Index size_ = 0;
     Offset entries_ = 0;
