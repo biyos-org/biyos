@@ -2,6 +2,7 @@
 
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/timing/timer.hpp"
 #include "entries.hpp"
 #include "environment.hpp"
@@ -15,6 +16,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <numeric>
 #include <vector>
@@ -23,6 +25,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::identical;
 using biyos::Index;
 using biyos::Real;
 using biyos::Timing;
@@ -130,6 +133,18 @@ TEST_F(KrylovTest, Graded)
         leeway_[row] = 1e-4;
     }
     expect_first();
+}
+
+TEST_F(KrylovTest, Renewed)
+{
+    aim(ladder(10), 0.3);
+    const Index fresh = run(size_);
+    const std::vector<Real> left(residual_.values().begin(), residual_.values().end());
+    aim(ladder(40), 1e-2);
+    run(size_);
+    aim(ladder(10), 0.3);
+    EXPECT_EQ(run(size_), fresh);
+    EXPECT_TRUE(std::ranges::equal(residual_.values(), left, identical));
 }
 
 TEST_F(KrylovTest, Started)

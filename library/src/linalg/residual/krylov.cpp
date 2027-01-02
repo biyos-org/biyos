@@ -46,8 +46,8 @@ void Krylov::reserve(Index size, Index steps)
 {
     const Index columns = (std::min)({size, steps, kRestart});
     work_ = Block(size, 1);
-    basis_ = Block(size, columns);
-    directions_ = Block(size, columns);
+    basis_.reserve(size, columns);
+    directions_.reserve(size, columns);
     triangle_ = Block(columns, columns);
     rotations_.assign(to_size(columns), {});
     weights_.assign(to_size(columns) + 1, 0.0);
