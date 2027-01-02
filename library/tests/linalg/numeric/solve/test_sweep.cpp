@@ -6,6 +6,7 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "draws.hpp"
+#include "entries.hpp"
 #include "graphs.hpp"
 #include "harness.hpp"
 #include "linalg/dense/tile.hpp"
@@ -33,9 +34,12 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <ranges>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -47,6 +51,7 @@ using biyos::Lookup;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_index;
 using biyos::to_size;
 using biyos::Tolerances;
 using biyos::linalg::Block;
@@ -77,15 +82,18 @@ using biyos::linalg::symbolic::Settings;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::amd_of;
 using biyos::test::applied;
+using biyos::test::assemble;
 using biyos::test::bits_of;
 using biyos::test::Case;
 using biyos::test::cases;
 using biyos::test::column_of;
 using biyos::test::dyadic;
 using biyos::test::Engine;
+using biyos::test::Entry;
 using biyos::test::grid;
 using biyos::test::kSettings;
 using biyos::test::kUnmerged;
+using biyos::test::natural_of;
 using biyos::test::sides;
 
 using Order = std::vector<Index>;
@@ -97,6 +105,8 @@ constexpr Index kColumns = 3;
 constexpr Real kStrong = 4.0;
 constexpr Real kWeak = 0x1p-10;
 constexpr int kSeed = 5;
+constexpr Index kLeaf = 8;
+constexpr std::array<Real, 3> kHeld{0x1p60, -0x1p60, 1.0};
 
 Matrix drawn(const Pattern &pattern)
 {
@@ -111,6 +121,22 @@ Matrix drawn(const Pattern &pattern)
         }
     }
     return {pattern, values};
+}
+
+Matrix branches()
+{
+    const Index root = kLeaf * to_index(kHeld.size());
+    std::vector<Entry> entries{{root, root, kStrong}};
+    for (Index j = 0; j < root; ++j)
+    {
+        const Index leaf = j - j % kLeaf;
+        entries.push_back({root, j, j == leaf ? 1.0 : 0.0});
+        for (Index i = j; i < leaf + kLeaf; ++i)
+        {
+            entries.push_back({i, j, i == j ? 1.0 : 0.0});
+        }
+    }
+    return assemble(root + 1, std::move(entries));
 }
 
 struct Problem
@@ -361,6 +387,20 @@ TEST_F(SweepTest, Ordered)
         moved += std::ranges::is_sorted(order) ? 0 : 1;
     }
     EXPECT_GT(moved, 10);
+}
+
+TEST_F(SweepTest, Received)
+{
+    const Matrix a = branches();
+    const Index root = a.pattern().size() - 1;
+    Solver solver({a, natural_of(root + 1), kFine});
+    ASSERT_EQ(to_size(solver.cut().parts()), kHeld.size() + 1);
+    Block b(root + 1, 1);
+    for (std::size_t leaf = 0; leaf < kHeld.size(); ++leaf)
+    {
+        b.at(kLeaf * to_index(leaf), 0) = -kHeld[leaf];
+    }
+    EXPECT_EQ(solver.solved(b, {.lower = true}).at(root, 0), 1.0);
 }
 
 TEST_F(SweepTest, Spoiled)
