@@ -328,6 +328,7 @@ biyos_add_test(test_ipm
     ipm/pairs/test_pairs.cpp
     ipm/pairs/test_penalty.cpp
     ipm/restore/test_restore.cpp
+    ipm/saddle/test_saddle.cpp
     ipm/start/test_start.cpp
     ipm/step/test_step.cpp
     ipm/test_bricks.cpp
