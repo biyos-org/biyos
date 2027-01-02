@@ -15,6 +15,10 @@ struct Terms
 };
 
 void sum(Interval node, Real constant, std::span<const Real> weights, const Terms &terms) noexcept;
+bool idle(Interval node,
+          Real constant,
+          std::span<const Real> weights,
+          std::span<const Interval> values) noexcept;
 void product(Interval node, Real constant, const Terms &factors) noexcept;
 void quotient(Interval node, std::span<Interval> operands) noexcept;
 void maximum(Interval node, std::span<Interval> operands) noexcept;
