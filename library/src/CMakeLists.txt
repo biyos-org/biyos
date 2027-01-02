@@ -377,6 +377,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/residual/krylov.cpp
     linalg/residual/residual.cpp
     linalg/residual/symmetric.cpp
+    linalg/residual/vectors.cpp
     linalg/scale/none.cpp
     linalg/scale/ruiz.cpp
     linalg/scale/scale.cpp

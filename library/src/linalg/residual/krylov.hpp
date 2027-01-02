@@ -5,6 +5,7 @@
 #include "linalg/residual/inverse.hpp"
 #include "linalg/residual/judge.hpp"
 #include "linalg/residual/operator.hpp"
+#include "linalg/residual/vectors.hpp"
 #include "linalg/sparse/block.hpp"
 
 #include <span>
@@ -45,8 +46,8 @@ class Krylov
     void combine(Index steps, std::span<Real> x);
 
     Block work_{0, 0};
-    Block basis_{0, 0};
-    Block directions_{0, 0};
+    Vectors basis_;
+    Vectors directions_;
     Block triangle_{0, 0};
     std::vector<Rotation> rotations_;
     std::vector<Real> weights_;
