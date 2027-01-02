@@ -20,6 +20,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -31,6 +33,7 @@ namespace
 using biyos::Claim;
 using biyos::Deadline;
 using biyos::Env;
+using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Option;
@@ -41,18 +44,20 @@ using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Accepted;
+using biyos::ipm::Exit;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
+using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
 using biyos::ipm::Measures;
 using biyos::ipm::Outcome;
+using biyos::ipm::Ruling;
 using biyos::ipm::Setup;
 using biyos::ipm::Trial;
 using biyos::stopping::check_of;
 using biyos::stopping::kFeasibility;
 using biyos::stopping::Verdict;
 using biyos::test::Bound;
-using biyos::test::Function;
 using biyos::test::Quadratic;
 using biyos::test::receding;
 using biyos::test::Row;
@@ -86,6 +91,19 @@ class Closed final : public Globalization
     void do_reset() noexcept override {}
 };
 
+class Refuting final : public Exit
+{
+  public:
+    Ruling judge(const Iterate &) override { return {.accepted = true}; }
+    bool refutes(const Iterate &point) override
+    {
+        points.push_back(point.x[0]);
+        return true;
+    }
+
+    std::vector<Real> points;
+};
+
 std::unique_ptr<Globalization> make_closed(const Lookup &)
 {
     return std::make_unique<Closed>();
@@ -101,7 +119,7 @@ class ProofTest : public testing::Test
         options.set_string(Option::IpmGlobalize, "closed");
     }
 
-    Outcome solve(Quadratic problem, const std::vector<Real> &start)
+    Outcome solve(Quadratic problem, const std::vector<Real> &start, Exit *referee = nullptr)
     {
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
@@ -112,7 +130,7 @@ class ProofTest : public testing::Test
                                  Stopping::Kkt,
                                  deadline,
                                  timing,
-                                 nullptr);
+                                 referee);
     }
 
     Env env;
@@ -140,6 +158,14 @@ TEST_F(ProofTest, Receding)
 {
     expect_met(solve(receding(0.0), {kFar, 1.0 / kFar}));
     expect_missed(solve(receding(-1.0), {kFar, 1.0 / kFar}));
+}
+
+TEST_F(ProofTest, Refuted)
+{
+    Refuting referee;
+    const Outcome outcome = solve(receding(0.0), {kFar, 1.0 / kFar}, &referee);
+    expect_missed(outcome);
+    EXPECT_EQ(referee.points, std::vector{outcome.iterate.x[0]});
 }
 
 TEST_F(ProofTest, Spread)

@@ -67,7 +67,10 @@ class Return final : public Exit
     Proof prove(const Iterate &iterate) override
     {
         auto &[point, values] = landing_;
-        brick_.multipliers(iterate, point);
+        if (refutes(iterate))
+        {
+            return Proof::Global;
+        }
         outer_.evaluate(point.x, values, timing_);
         const Evidence evidence = target_.recorder.evidence(values, point, timing_);
         const Proof proof = evidence.proof();

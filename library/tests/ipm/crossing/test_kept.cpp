@@ -66,6 +66,7 @@ using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::stopping::Misses;
 using biyos::test::Bound;
+using biyos::test::equality;
 using biyos::test::Quadratic;
 using biyos::test::ray;
 using biyos::test::ray_row;
@@ -183,7 +184,14 @@ class Reading final : public Exit
         return Claim::None;
     }
 
+    bool refutes(const Iterate &point) override
+    {
+        pairs.push_back(biyos::to_index(point.w.size()));
+        return point.x[0] > 0.0;
+    }
+
     std::vector<Misses> misses;
+    std::vector<Index> pairs;
 };
 
 class Breaking final : public Quadratic
@@ -373,7 +381,7 @@ TEST_F(KeptTest, Improved)
 
 TEST_F(KeptTest, Spread)
 {
-    Quadratic problem = ray(kSteep);
+    Quadratic problem = equality();
     const Form form = form_of(problem);
     const Form wide = form.spread(0.5, lookup);
     Reading referee;
@@ -386,4 +394,10 @@ TEST_F(KeptTest, Spread)
                        .misses = misses});
     }
     EXPECT_EQ(referee.misses, (std::vector{Misses::Excused, Misses::Counted}));
+    Iterate point(wide.counts(), Blocks(wide).size());
+    EXPECT_FALSE(exit.refutes(point));
+    point.x[0] = 1.0;
+    EXPECT_TRUE(exit.refutes(point));
+    EXPECT_NE(Blocks(form).size(), Blocks(wide).size());
+    EXPECT_EQ(referee.pairs, std::vector<Index>(2, Blocks(form).size()));
 }

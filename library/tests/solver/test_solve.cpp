@@ -615,6 +615,14 @@ TEST_P(SolveTest, Underflow)
     expect_refuted(solve(biyos::test::underflowing()));
 }
 
+TEST_P(SolveTest, Receding)
+{
+    env.options().set_bool(Option::Presolve, false);
+    env.options().set_bool(Option::PropTighten, false);
+    expect_refuted(solve(biyos::test::receding()));
+    EXPECT_EQ(spans.count(kClaim), 2U);
+}
+
 TEST_P(SolveTest, Outside)
 {
     env.options().set_bool(Option::PropTighten, false);

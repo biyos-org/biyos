@@ -41,6 +41,7 @@ Model overflowing(Index *evaluations = nullptr);
 Model punctured(int *status);
 Model weibull();
 Model underflowing();
+Model receding();
 Model paired(const Pairing &pairing);
 Model steep(Index objective);
 Model bowl(ObjectiveSense sense, Real diagonal);

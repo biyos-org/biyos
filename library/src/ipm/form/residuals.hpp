@@ -88,6 +88,7 @@ void measure_rounding(const Form &form,
 
 enum class Proof
 {
+    Global,
     Local,
     Open
 };
