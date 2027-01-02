@@ -93,6 +93,22 @@ LinearSolver::Capabilities Multifrontal::capabilities() const noexcept
             .partial = true};
 }
 
+void Multifrontal::remember() noexcept
+{
+    if (climb_)
+    {
+        climb_->remember();
+    }
+}
+
+void Multifrontal::recall() noexcept
+{
+    if (climb_)
+    {
+        climb_->recall();
+    }
+}
+
 const numeric::Store &Multifrontal::factors() const noexcept
 {
     return shelves_.store();

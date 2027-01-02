@@ -111,6 +111,8 @@ class LinearSolver : public Brick
                       Timing timing);
     bool improve();
     void aim(Target target) noexcept;
+    virtual void remember() noexcept {}
+    virtual void recall() noexcept {}
 
   protected:
     Target target() const noexcept;

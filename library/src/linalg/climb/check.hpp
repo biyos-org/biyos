@@ -35,6 +35,8 @@ class Check
     void prepare(Index size, int seed);
 
     Verdict of(const Attempt &attempt);
+    void remember() noexcept;
+    void recall() noexcept;
 
   private:
     Real measured(const Attempt &attempt);

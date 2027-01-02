@@ -28,20 +28,28 @@ class Climb
                Target target,
                numeric::Substitution &substitution,
                const Timing &timing);
+    void remember() noexcept;
+    void recall() noexcept;
 
   private:
+    struct Memory
+    {
+        Ladder ladder;
+        std::optional<symbolic::Load> load;
+        Index sides = 0;
+        Index passes = 0;
+    };
+
     void settle();
     bool strict(const Attempt &attempt, const numeric::Quota &quota);
     bool rise(const Attempt &attempt);
     symbolic::Load load_of(const Shelves &shelves) const noexcept;
 
-    Ladder ladder_;
+    Memory memory_;
+    Memory former_;
     Check check_;
     numeric::Residue residue_;
     symbolic::Load planned_;
-    std::optional<symbolic::Load> load_;
-    Index sides_ = 0;
-    Index passes_ = 0;
     Index corrections_ = 0;
 };
 

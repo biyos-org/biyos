@@ -47,6 +47,8 @@ class Multifrontal final : public LinearSolver
                  int seed);
 
     Capabilities capabilities() const noexcept override;
+    void remember() noexcept override;
+    void recall() noexcept override;
 
     const numeric::Store &factors() const noexcept;
     std::span<const Real> scale() const noexcept;

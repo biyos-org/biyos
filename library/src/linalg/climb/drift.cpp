@@ -60,6 +60,16 @@ Real Drift::strain(const Symmetric &matrix, std::span<const Real> scale, Real la
     return infinity_norm(product) / (largest * one_norm(error_));
 }
 
+void Drift::remember() noexcept
+{
+    former_ = engine_;
+}
+
+void Drift::recall() noexcept
+{
+    engine_ = former_;
+}
+
 void Drift::apply(const Symmetric &matrix, std::span<const Real> scale, std::span<const Real> x)
 {
     for (std::size_t i = 0; i < x.size(); ++i)

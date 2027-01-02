@@ -26,7 +26,7 @@ using symbolic::saturated_sum;
 void Climb::prepare(const Pattern &pattern, const symbolic::Tree &tree, int seed)
 {
     planned_ = symbolic::load_of(tree.nodes, tree.costs);
-    ladder_.prepare(planned_);
+    memory_.ladder.prepare(planned_);
     check_.prepare(pattern.size(), seed);
     residue_.prepare(pattern.size(), pattern.entries());
 }
@@ -35,24 +35,24 @@ void Climb::run(const Attempt &attempt)
 {
     settle();
     const bool closed = !Ladder::first(attempt.job.input.settings.u);
-    const numeric::Quota quota = closed ? numeric::Quota{} : ladder_.quota();
-    const bool kept = (closed || !ladder_.dear()) && strict(attempt, quota);
+    const numeric::Quota quota = closed ? numeric::Quota{} : memory_.ladder.quota();
+    const bool kept = (closed || !memory_.ladder.dear()) && strict(attempt, quota);
     if (!kept && !rise(attempt))
     {
         strict(attempt, {});
     }
     const bool made = attempt.shelves.tally().claim != Report::Claim::None;
-    load_ = made ? std::optional(load_of(attempt.shelves)) : std::nullopt;
+    memory_.load = made ? std::optional(load_of(attempt.shelves)) : std::nullopt;
 }
 
 void Climb::settle()
 {
-    if (load_)
+    if (memory_.load)
     {
-        ladder_.serve(sides_, saturated_product(load_->side, passes_));
+        memory_.ladder.serve(memory_.sides, saturated_product(memory_.load->side, memory_.passes));
     }
-    sides_ = 0;
-    passes_ = 0;
+    memory_.sides = 0;
+    memory_.passes = 0;
     corrections_ = 0;
 }
 
@@ -66,7 +66,7 @@ bool Climb::strict(const Attempt &attempt, const numeric::Quota &quota)
     {
         return true;
     }
-    ladder_.weigh(load_of(shelves));
+    memory_.ladder.weigh(load_of(shelves));
     if (!shelves.spent())
     {
         return true;
@@ -102,15 +102,15 @@ bool Climb::rise(const Attempt &attempt)
             {
                 residue_.hold(attempt.job.input.values);
             }
-            ladder_.climbed(work, true);
+            memory_.ladder.climbed(work, true);
             return true;
         }
         announce(attempt.timing.stream,
                  numeric::Refusal{.weak = *weak, .pivots = pivots, .drift = verdict.drift},
                  EventLevel::Debug);
-        weak = ladder_.next(*weak, verdict.drift, u);
+        weak = memory_.ladder.next(*weak, verdict.drift, u);
     }
-    ladder_.climbed(work, false);
+    memory_.ladder.climbed(work, false);
     return false;
 }
 
@@ -121,8 +121,8 @@ void Climb::solve(const Pattern &pattern,
                   const Timing &timing)
 {
     const Index corrections = target == Target::Other ? corrections_ : 0;
-    sides_ += block.columns();
-    passes_ += block.columns() * (1 + corrections);
+    memory_.sides += block.columns();
+    memory_.passes += block.columns() * (1 + corrections);
     if (corrections > 0)
     {
         residue_.widen(block.columns());
@@ -138,6 +138,18 @@ void Climb::solve(const Pattern &pattern,
             axpy(1.0, rest.column(j), block.column(j));
         }
     }
+}
+
+void Climb::remember() noexcept
+{
+    former_ = memory_;
+    check_.remember();
+}
+
+void Climb::recall() noexcept
+{
+    memory_ = former_;
+    check_.recall();
 }
 
 symbolic::Load Climb::load_of(const Shelves &shelves) const noexcept

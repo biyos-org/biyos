@@ -26,6 +26,16 @@ LinearSolver::Capabilities Wrapped::capabilities() const noexcept
     return inner_->capabilities();
 }
 
+void Wrapped::remember() noexcept
+{
+    inner_->remember();
+}
+
+void Wrapped::recall() noexcept
+{
+    inner_->recall();
+}
+
 void Wrapped::do_analyse(const linalg::Pattern &pattern,
                          const linalg::Hints &hints,
                          Report &,

@@ -19,6 +19,8 @@ class Wrapped : public linalg::LinearSolver
     explicit Wrapped(std::unique_ptr<linalg::LinearSolver> inner);
 
     Capabilities capabilities() const noexcept override;
+    void remember() noexcept override;
+    void recall() noexcept override;
 
   protected:
     void do_factor(std::span<const Real> values,

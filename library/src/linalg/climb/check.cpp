@@ -41,6 +41,16 @@ Verdict Check::of(const Attempt &attempt)
     return {.drift = drift, .solves = 2};
 }
 
+void Check::remember() noexcept
+{
+    drift_.remember();
+}
+
+void Check::recall() noexcept
+{
+    drift_.recall();
+}
+
 Real Check::measured(const Attempt &attempt)
 {
     const numeric::Input &input = attempt.job.input;
