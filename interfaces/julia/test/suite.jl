@@ -14,7 +14,6 @@ const WAITING = (
         "test_infeasible_affine_MAX_SENSE",
         "test_infeasible_affine_MAX_SENSE_offset",
     ],
-    residual_repair = ["test_linear_inactive_bounds"],
 )
 
 const NOWHERE_DEFINED = ["test_nonlinear_invalid"]
@@ -30,6 +29,7 @@ const GLOBAL_OPTIMUM = [
     "test_linear_Interval_inactive",
     "test_linear_VariablePrimalStart_partial",
     "test_linear_add_constraints",
+    "test_linear_inactive_bounds",
     "test_linear_integer_integration",
     "test_linear_integer_knapsack",
     "test_linear_integer_solve_twice",
@@ -61,7 +61,7 @@ const GLOBAL_OPTIMUM = [
     "test_variable_solve_with_upperbound",
 ]
 
-const MIXED_CLAIM = [
+const PROVED = [
     "test_linear_integration_delete_variables",
     "test_linear_integration_modification",
     "test_objective_qp_ObjectiveFunction_edge_cases",
@@ -80,7 +80,7 @@ const CERTIFIED = [
     "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_VariableIndex_LessThan",
 ]
 
-const PROVING = ["presolve" => false, "gaptol_rel" => 1e-6]
+const PROVING = ["gaptol_rel" => 1e-6]
 const UNPROPAGATED = ["prop_tighten" => false]
 
 exact(names) = [Regex("^$name\$") for name in names]
@@ -108,7 +108,7 @@ end
 
 @testset "MathOptInterface" begin
     waiting = reduce(vcat, WAITING)
-    claims = [GLOBAL_OPTIMUM; MIXED_CLAIM]
+    claims = [GLOBAL_OPTIMUM; PROVED]
     refused = [NOWHERE_DEFINED; PAIRED_EXPRESSION]
     excluded = [claims; refused; waiting]
     suite(MOI.INFEASIBLE; exclude = exact(excluded))
@@ -117,7 +117,7 @@ end
         MOI.INFEASIBLE,
         MOI.OPTIMAL;
         options = PROVING,
-        include = exact(MIXED_CLAIM),
+        include = exact(PROVED),
     )
     bridged = bridged_optimizer()
     suite(MOI.INFEASIBLE; opt = bridged, include = exact(BRIDGED))

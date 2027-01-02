@@ -193,7 +193,8 @@ constexpr std::array kTable{
         .name = "la_ldl",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "multifrontal"},
-        .doc = "The solver that factors a symmetric system: lapack or multifrontal.",
+        .doc = "The solver that factors a symmetric system of a method or of a curvature proof: "
+               "lapack or multifrontal.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

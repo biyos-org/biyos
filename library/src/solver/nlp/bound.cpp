@@ -44,12 +44,6 @@ constexpr StaticName kBound = "bound";
 constexpr Real kMargin = 2.0;
 constexpr Interval kNone{0.0, 0.0};
 
-struct Spread
-{
-    Real least;
-    Real most;
-};
-
 void check_length(std::string_view what, std::size_t length, std::size_t least)
 {
     if (length >= least)
@@ -105,7 +99,7 @@ void widen(const ipm::Bounds &given, Region region, const Tolerances &tolerances
 
 Spread around(Real residual, Real error) noexcept
 {
-    return {.least = residual - error, .most = residual + error};
+    return {.least = residual - error, .middle = residual, .most = residual + error};
 }
 
 Spread widened(const Spread &slope, Interval part) noexcept
@@ -115,7 +109,9 @@ Spread widened(const Spread &slope, Interval part) noexcept
         return slope;
     }
     const Interval whole = Interval(slope.least, slope.most) + part;
-    return {.least = whole.lower(), .most = whole.upper()};
+    return {.least = whole.lower(),
+            .middle = slope.middle + std::midpoint(part.lower(), part.upper()),
+            .most = whole.upper()};
 }
 
 bool escapes(const Spread &slope, Real lower, Real upper) noexcept
@@ -125,9 +121,11 @@ bool escapes(const Spread &slope, Real lower, Real upper) noexcept
     return falls || rises;
 }
 
-Real target_of(Real error, Real lower) noexcept
+Real excess_of(const Spread &slope, Real lower) noexcept
 {
-    return bounded(lower) ? kMargin * error : -kMargin * error;
+    const Real error = (std::max)(slope.most - slope.middle, slope.middle - slope.least);
+    return bounded(lower) ? (std::min)(slope.middle - kMargin * error, 0.0)
+                          : (std::max)(slope.middle + kMargin * error, 0.0);
 }
 
 Real descent_of(const Spread &slope, Real below, Real above) noexcept
@@ -149,6 +147,11 @@ Estimate better(const Estimate &found, const Estimate &best) noexcept
 
 }
 
+bool infeasible(Real support) noexcept
+{
+    return support > 0.0;
+}
+
 Bound::Bound(Problem &problem,
              const Model &model,
              const Lookup &lookup,
@@ -159,7 +162,7 @@ Bound::Bound(Problem &problem,
       box_(sized(to_size(model.n_variables()))), lagrangian_(problem),
       x_(to_size(problem.shape().variables)), multipliers_(to_size(problem.shape().rows)),
       covered_(multipliers_.size()), kept_(multipliers_.size()), none_(multipliers_.size()),
-      values_(multipliers_.size()), slopes_(box_.lower.size())
+      values_(multipliers_.size()), slopes_(box_.lower.size()), spreads_(box_.lower.size())
 {
     check_length("proofs", proved_.rows.size(), sides_.lower.size());
     widen(problem.row_bounds(), region_, tolerances_, sides_);
@@ -201,47 +204,51 @@ std::optional<Refutation> Bound::refutation(const Node &node, Timing timing)
 std::optional<Refutation> Bound::refuted(std::span<const Real> rows)
 {
     const Estimate found = dual({.objective = 0.0, .rows = rows});
-    if (!found.proved || found.dropped.columns > 0 || !(found.value > 0.0))
+    if (!found.proved || found.dropped.columns > 0 || !infeasible(found.value))
     {
         return std::nullopt;
     }
     return Refutation{.support = found.value, .rows = rows};
 }
 
-std::optional<Openings> Bound::openings(const Node &node, Timing timing)
+std::optional<Openings> Bound::openings(const Node &node,
+                                        Real objective,
+                                        std::span<const Opening> held,
+                                        Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, kBound);
     place(node);
-    const Weights weights{.objective = 0.0, .rows = covered_};
-    const std::span<const Real> residual = lagrangian_.weighted(x_, weights);
-    if (!all_finite(residual))
+    const Estimate found = dual({.objective = objective, .rows = covered_});
+    if (!found.proved || !std::isfinite(found.value))
     {
         return std::nullopt;
     }
-    static_cast<void>(magnitude_.of(weights, x_, slopes_));
     std::vector<Opening> columns;
-    for (std::size_t j = 0; j < slopes_.size(); ++j)
+    for (std::size_t j = 0; j < spreads_.size(); ++j)
     {
-        const Real error = slopes_[j].error();
         const Real lower = box_.lower[j];
         const Real upper = box_.upper[j];
-        if (!escapes(around(residual[j], error), lower, upper))
+        const Index column = to_index(j);
+        const bool open = escapes(spreads_[j], lower, upper);
+        if (!open && !std::ranges::binary_search(held, column, {}, &Opening::column))
         {
             continue;
         }
         const bool closable = bounded(lower) || bounded(upper);
-        const Real excess = residual[j] - target_of(error, lower);
+        const Real excess = excess_of(spreads_[j], lower);
         if (!closable || !std::isfinite(excess))
         {
             return std::nullopt;
         }
-        columns.push_back({.column = to_index(j), .excess = excess});
+        columns.push_back({.column = column, .excess = excess});
     }
     return Openings{
         .rows = covered_,
         .pattern = problem_.jacobian_pattern(),
         .jacobian = lagrangian_.jacobian(),
         .columns = std::move(columns),
+        .value = found.value,
+        .open = found.dropped.columns,
     };
 }
 
@@ -407,13 +414,13 @@ Estimate Bound::dual(const Weights &weights)
     for (std::size_t j = 0; j < slopes_.size(); ++j)
     {
         const Interval added = split.rest ? split.rest->slopes[j] : kNone;
-        const Spread slope = widened(around(residual[j], slopes_[j].error()), added);
+        spreads_[j] = widened(around(residual[j], slopes_[j].error()), added);
+        const Spread &slope = spreads_[j];
         const Real lower = box_.lower[j];
         const Real upper = box_.upper[j];
         if (escapes(slope, lower, upper))
         {
-            const Real middle = residual[j] + std::midpoint(added.lower(), added.upper());
-            dropped.residual = (std::max)(dropped.residual, std::abs(middle));
+            dropped.residual = (std::max)(dropped.residual, std::abs(slope.middle));
             ++dropped.columns;
             continue;
         }

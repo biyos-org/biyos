@@ -446,7 +446,7 @@ TEST_F(PinnedTest, Dropped)
     const Result open = capped(1.0);
     EXPECT_EQ(open.termination, TerminationStatus::Optimal);
     EXPECT_NEAR(open.objective, 1.0, kLoose);
-    expect_solved(fixed(1.0), 1.0);
+    expect_optimal(fixed(1.0), 1.0);
     EXPECT_TRUE(spans.contains(std::string(kJudge)));
     env.options().set_int(Option::IterationLimit, 100);
     for (const Result &past : {capped(10.0), fixed(10.0)})

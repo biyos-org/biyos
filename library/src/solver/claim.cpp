@@ -22,9 +22,13 @@
 #include "solver/result.hpp"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace biyos::solver
@@ -32,6 +36,9 @@ namespace biyos::solver
 
 namespace
 {
+
+constexpr int kMoves = 8;
+constexpr std::string_view kSparse = "multifrontal";
 
 bool provable(const Model &model) noexcept
 {
@@ -90,18 +97,37 @@ void set_ray(Point &point, nlp::Problem &problem, std::span<const Real> rows)
     std::ranges::copy(slopes.first(point.bounds.size()), point.bounds.begin());
 }
 
-std::optional<Real> ray_of(nlp::Bound &bound,
+std::optional<Real> ray_of(nlp::Bound &dual,
                            const nlp::Bound::Node &node,
                            const Solved &solved,
                            Timing timing)
 {
-    const std::optional<nlp::Refutation> found = bound.refutation(node, timing);
+    const std::optional<nlp::Refutation> found = dual.refutation(node, timing);
     if (!found)
     {
         return std::nullopt;
     }
     set_ray(solved.point, solved.problem, found->rows);
     return found->support;
+}
+
+struct Stage
+{
+    std::size_t held = 0;
+    std::ptrdiff_t zeros = 0;
+    Index open = 0;
+};
+
+Stage stage_of(const nlp::Openings &openings)
+{
+    return {.held = openings.columns.size(),
+            .zeros = std::ranges::count_if(openings.rows, is_zero),
+            .open = openings.open};
+}
+
+bool advances(const Stage &last, const Stage &next) noexcept
+{
+    return next.held > last.held || next.zeros > last.zeros || next.open < last.open;
 }
 
 Claim claim_of(Existence existence) noexcept
@@ -196,7 +222,7 @@ Real Claimant::claim(stopping::Report &report, const Solved &solved)
         refute(report, solved);
         return no_bound(solved);
     }
-    raise(bound_of(solved), solved.problem.sense());
+    bound(solved);
     if (provably_met(solved))
     {
         const Tolerances tolerances(lookup_);
@@ -248,46 +274,97 @@ relax::Prover &Claimant::prover()
     return *prover_;
 }
 
+template <std::predicate<Real> Worth>
+std::optional<nlp::Openings> Claimant::repaired(nlp::Bound &dual,
+                                                nlp::Bound::Node node,
+                                                Real objective,
+                                                Worth worth)
+{
+    const Tolerances tolerances(lookup_);
+    std::unique_ptr<linalg::LinearSolver> solver;
+    std::vector<Real> rows;
+    std::vector<nlp::Opening> held;
+    Stage last;
+    for (int move = 0;; ++move)
+    {
+        std::optional<nlp::Openings> openings = dual.openings(node, objective, held, timing_);
+        if (!openings || openings->open == 0)
+        {
+            return openings;
+        }
+        const Stage stage = stage_of(*openings);
+        const bool repeated = move > 0;
+        if (move == kMoves || !advances(last, stage) || (repeated && !worth(openings->value)))
+        {
+            return std::nullopt;
+        }
+        if (!solver)
+        {
+            solver = registry_.make<linalg::LinearSolver>(kSparse, lookup_);
+        }
+        std::optional<std::vector<Real>> candidate =
+            lp::corrected(*openings, *solver, tolerances, deadline_, timing_);
+        if (!candidate)
+        {
+            return std::nullopt;
+        }
+        rows = std::move(*candidate);
+        node.rows = rows;
+        held = std::move(openings->columns);
+        last = stage;
+    }
+}
+
 std::optional<Real> Claimant::refuted(const Solved &solved)
 {
     const std::vector<relax::Sides> sides = sides_of(prover(), solved.point.rows);
     const nlp::Proved proved{.objective = false, .rows = sides};
-    nlp::Bound bound(solved.problem, model_, lookup_, proved, nlp::Region::Accepted);
-    nlp::Bound::Node node = node_of(solved);
-    if (const std::optional<Real> support = ray_of(bound, node, solved, timing_))
+    nlp::Bound dual(solved.problem, model_, lookup_, proved, nlp::Region::Accepted);
+    const nlp::Bound::Node node = node_of(solved);
+    if (const std::optional<Real> support = ray_of(dual, node, solved, timing_))
     {
         return support;
     }
-    const std::optional<nlp::Openings> openings = bound.openings(node, timing_);
-    if (!openings)
+    const std::optional<nlp::Openings> closed = repaired(dual, node, 0.0, nlp::infeasible);
+    if (!closed || !nlp::infeasible(closed->value))
     {
         return std::nullopt;
     }
-    const auto solver = registry_.select<linalg::LinearSolver>(lookup_);
-    const std::optional<std::vector<Real>> rows =
-        lp::corrected(*openings, *solver, Tolerances(lookup_), deadline_, timing_);
-    if (!rows)
-    {
-        return std::nullopt;
-    }
-    node.rows = *rows;
-    return ray_of(bound, node, solved, timing_);
+    set_ray(solved.point, solved.problem, closed->rows);
+    return closed->value;
 }
 
-Real Claimant::bound_of(const Solved &solved)
+void Claimant::bound(const Solved &solved)
 {
+    const Real sense = solved.problem.sense();
+    raise(no_bound(solved), sense);
     const bool alone = single(solved.problem.variable_bounds());
     if (!alone && !prover().objective())
     {
-        return no_bound(solved);
+        return;
     }
     const std::vector<Real> &rows = solved.point.rows;
     const std::vector<relax::Sides> sides =
         alone ? std::vector<relax::Sides>(rows.size()) : sides_of(prover(), rows);
     const nlp::Proved proved{.objective = true, .rows = sides};
-    nlp::Bound bound(solved.problem, model_, lookup_, proved, nlp::Region::Exact);
-    const nlp::Estimate estimate = bound.estimate(node_of(solved), timing_);
-    return estimate.proved ? estimate.value : no_bound(solved);
+    nlp::Bound dual(solved.problem, model_, lookup_, proved, nlp::Region::Exact);
+    const nlp::Bound::Node node = node_of(solved);
+    const nlp::Estimate estimate = dual.estimate(node, timing_);
+    if (estimate.proved)
+    {
+        raise(estimate.value, sense);
+    }
+    const Tolerances tolerances(lookup_);
+    const auto closes = [&](Real least)
+    { return stopping::closes(solved.objective, sense * least, sense, tolerances); };
+    if (closes(sense * *bound_))
+    {
+        return;
+    }
+    if (const std::optional<nlp::Openings> closed = repaired(dual, node, 1.0, closes))
+    {
+        raise(sense * closed->value, sense);
+    }
 }
 
 bool Claimant::provably_met(const Solved &solved) const

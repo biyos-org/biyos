@@ -230,6 +230,7 @@ Record stationarity_record(Real residual, Real gradient, std::span<const Real> r
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Real gap_threshold(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
+bool closes(Real objective, Real bound, Real sense, const Tolerances &tolerances) noexcept;
 void prove(Report &report,
            Real objective,
            Real bound,

@@ -44,6 +44,7 @@ using Corrected = std::optional<Reals>;
 
 constexpr Real kSmall = 1e-10;
 constexpr Real kClose = 1e-9;
+constexpr Index kMany = 64;
 
 struct Ray
 {
@@ -74,6 +75,37 @@ class Stub final : public LinearSolver
     bool do_improve() override { return false; }
 
     Report ending_;
+};
+
+class Spy final : public LinearSolver
+{
+  public:
+    explicit Spy(LinearSolver &inner) : inner_(inner) {}
+
+    Capabilities capabilities() const noexcept override { return inner_.capabilities(); }
+
+    Index delayed = 0;
+
+  private:
+    void do_analyse(const biyos::linalg::Pattern &pattern,
+                    const biyos::linalg::Hints &hints,
+                    Report &report,
+                    Timing timing) override
+    {
+        report = inner_.analyse(pattern, hints, timing);
+    }
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
+    {
+        report = inner_.factor(values, timing, deadline);
+        delayed = report.delayed;
+    }
+    void do_solve(biyos::linalg::Part, biyos::linalg::Tile<Real>, Timing) override {}
+    bool do_improve() override { return false; }
+
+    LinearSolver &inner_;
 };
 
 Columns filled(std::size_t height, std::size_t width)
@@ -153,6 +185,25 @@ TEST_F(CorrectedTest, Dependent)
     EXPECT_NEAR((*found)[1], 1.0, kClose);
 }
 
+TEST_F(CorrectedTest, Tall)
+{
+    Ray ray{.rows = {1.0, -2.0}, .jacobian = {}, .columns = {}};
+    for (Index j = 0; j < kMany; ++j)
+    {
+        const Real slope = static_cast<Real>(j) / kMany;
+        ray.jacobian.insert(ray.jacobian.end(), {1.0, slope});
+        ray.columns.push_back({.column = j, .excess = kSmall * (1.0 + 3.0 * slope)});
+    }
+    const auto solver = env_.registry().select<LinearSolver>(lookup_);
+    Spy spy(*solver);
+    ASSERT_TRUE(corrected(ray, spy));
+    EXPECT_EQ(spy.delayed, 0);
+    const Corrected found = corrected(ray);
+    ASSERT_TRUE(found);
+    EXPECT_NEAR(((*found)[0] - 1.0) / kSmall, 1.0, 1e-4);
+    EXPECT_NEAR(((*found)[1] + 2.0) / kSmall, 3.0, 1e-4);
+}
+
 TEST_F(CorrectedTest, Kept)
 {
     Ray ray = kPair;
@@ -163,6 +214,34 @@ TEST_F(CorrectedTest, Kept)
     const Corrected found = corrected(ray);
     ASSERT_TRUE(found);
     EXPECT_NEAR((*found)[1], 4.0, kClose);
+}
+
+TEST_F(CorrectedTest, Zero)
+{
+    for (const Real sign : {1.0, -1.0})
+    {
+        const Ray ray{
+            .rows = {sign, sign},
+            .jacobian = {1.0, 0.0},
+            .columns = {{.column = 0, .excess = -sign}},
+        };
+        EXPECT_EQ(corrected(ray), (Reals{0.0, sign}));
+    }
+}
+
+TEST_F(CorrectedTest, Released)
+{
+    Ray ray{
+        .rows = {0.0, 1.0},
+        .jacobian = {1.0, 0.0, 0.0, 1.0},
+        .columns = {{.column = 0, .excess = 0.0}, {.column = 1, .excess = kSmall}},
+    };
+    const Corrected found = corrected(ray);
+    ASSERT_TRUE(found);
+    EXPECT_EQ((*found)[0], 0.0);
+    EXPECT_NEAR(((*found)[1] - 1.0) / kSmall, 1.0, 1e-4);
+    ray.columns[0].excess = kSmall;
+    EXPECT_FALSE(corrected(ray));
 }
 
 TEST_F(CorrectedTest, Nothing)
