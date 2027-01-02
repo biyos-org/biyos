@@ -1,13 +1,17 @@
 #include "core/env/env.hpp"
 #include "core/env/pool.hpp"
 #include "core/timing/clock.hpp"
+#include "direction.hpp"
+#include "underflow.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <atomic>
+#include <cfenv>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -21,9 +25,19 @@ using biyos::Env;
 using biyos::hardware_threads;
 using biyos::Pool;
 using biyos::SystemClock;
+using biyos::test::can_flush;
+using biyos::test::Direction;
+using biyos::test::Flipped;
+using biyos::test::flushes_operands;
+using biyos::test::flushes_results;
+using biyos::test::kFlushedOperands;
+using biyos::test::kFlushedResults;
+using biyos::test::rounds_up;
 
 constexpr std::size_t kChunks = 100;
 constexpr std::size_t kLimit = 8;
+constexpr std::array<bool, 2> kNone{false, false};
+constexpr std::array<bool, 2> kBoth{true, true};
 constexpr std::chrono::seconds kPatience{10};
 
 struct Tally
@@ -56,6 +70,40 @@ struct Meeting
             ++met;
         }
     }
+};
+
+using Question = bool (*)() noexcept;
+
+struct Compass
+{
+    Question asked;
+    Meeting meeting{};
+    std::array<bool, 2> answers{};
+
+    void operator()(std::size_t chunk, std::size_t worker) noexcept
+    {
+        meeting(chunk, worker);
+        answers[worker] = asked();
+    }
+};
+
+std::array<bool, 2> answers_of(Pool &pool, Question asked)
+{
+    Compass compass{.asked = asked};
+    pool.run(2, 2, compass);
+    EXPECT_EQ(compass.meeting.met, 2);
+    return compass.answers;
+}
+
+struct Flushing
+{
+    std::uint64_t bits;
+    Question asked;
+};
+
+constexpr std::array kFlushings{
+    Flushing{.bits = kFlushedResults, .asked = flushes_results},
+    Flushing{.bits = kFlushedOperands, .asked = flushes_operands},
 };
 
 struct Inner
@@ -100,6 +148,37 @@ TEST(PoolTest, Concurrent)
     Meeting meeting;
     pool.run(2, 2, meeting);
     EXPECT_EQ(meeting.met, 2);
+}
+
+TEST(PoolTest, Directed)
+{
+    Pool pool(kLimit);
+    EXPECT_EQ(answers_of(pool, rounds_up), kNone);
+    {
+        const Direction direction(FE_UPWARD);
+        EXPECT_EQ(answers_of(pool, rounds_up), kBoth);
+        EXPECT_TRUE(rounds_up());
+    }
+    EXPECT_EQ(answers_of(pool, rounds_up), kNone);
+}
+
+TEST(PoolTest, Flushed)
+{
+    if (!can_flush())
+    {
+        GTEST_SKIP() << "no flush to zero on this processor";
+    }
+    Pool pool(kLimit);
+    for (const Flushing &flushing : kFlushings)
+    {
+        SCOPED_TRACE(flushing.bits);
+        EXPECT_EQ(answers_of(pool, flushing.asked), kNone);
+        {
+            const Flipped flipped(flushing.bits);
+            EXPECT_EQ(answers_of(pool, flushing.asked), kBoth);
+        }
+        EXPECT_EQ(answers_of(pool, flushing.asked), kNone);
+    }
 }
 
 TEST(PoolTest, StartedAtFirstUse)

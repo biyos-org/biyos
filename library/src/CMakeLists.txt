@@ -37,6 +37,7 @@ add_library(biyos_internal ${internal_kind}
     core/env/env.cpp
     core/env/error.cpp
     core/env/fault.cpp
+    core/env/mode.cpp
     core/env/pool.cpp
     core/env/status.cpp
     core/env/thread.cpp

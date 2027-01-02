@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/env/mode.hpp"
+
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
@@ -62,6 +64,7 @@ class Pool
     std::condition_variable done_;
     std::vector<std::thread> threads_;
     Job job_;
+    Mode mode_;
     std::size_t chunks_ = 0;
     std::atomic<std::size_t> next_{0};
     std::size_t generation_ = 0;
