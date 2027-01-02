@@ -199,6 +199,20 @@ Row between(Real first, Real second, Real lower, Real upper)
             .upper = upper};
 }
 
+Known steep()
+{
+    const Equilibrium problem{
+        .variables = {continuous(-kInfinity, kInfinity), continuous(-kInfinity, kInfinity)},
+        .objective = {.constant = 1.0,
+                      .linear = {{.variable = 0, .coefficient = 1.0},
+                                 {.variable = 1, .coefficient = -2.0}},
+                      .quadratic = {{.row = 1, .column = 1, .coefficient = 1.0}}},
+        .relations = {{.function = {.linear = {{.variable = 0, .coefficient = 0.1}}},
+                       .multiplier = {.constant = -100.0,
+                                      .linear = {{.variable = 1, .coefficient = 200.0}}}}}};
+    return {.model = model_of(problem), .optimum = 0.0};
+}
+
 Model distant()
 {
     Equilibrium problem{
@@ -314,6 +328,11 @@ TEST_F(CrossingTest, Linear)
 TEST_F(CrossingTest, Pinched)
 {
     expect_reached(pinched());
+}
+
+TEST_F(CrossingTest, Steep)
+{
+    expect_reached(steep());
 }
 
 TEST_F(CrossingTest, Interrupted)

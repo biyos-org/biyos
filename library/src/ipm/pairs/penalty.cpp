@@ -68,7 +68,7 @@ std::vector<Pair> relaxed_pairs(std::span<const Pair> pairs,
     return moved;
 }
 
-Side followed(const Side &base, const Bounds &box) noexcept
+Side followed(const Side &given, const Side &base, const Bounds &box) noexcept
 {
     const std::size_t at = to_size(base.variable);
     const bool below = base.sign > 0.0;
@@ -77,7 +77,7 @@ Side followed(const Side &base, const Bounds &box) noexcept
     {
         return base;
     }
-    const Real bound = below ? (std::min)(base.bound, held) : (std::max)(base.bound, held);
+    const Real bound = below ? (std::min)(given.bound, held) : (std::max)(given.bound, held);
     return {.variable = base.variable, .sign = base.sign, .bound = bound};
 }
 
@@ -214,6 +214,7 @@ class Penalized final : public Problem
 
     Problem &inner_;
     Timing timing_;
+    std::vector<Pair> given_;
     std::vector<Pair> base_;
     std::vector<Pair> pairs_;
     std::vector<Allowance> allowed_;
@@ -226,7 +227,7 @@ Penalized::Penalized(Problem &inner,
                      std::span<const Pair> pairs,
                      const Tolerances &tolerances,
                      Timing timing)
-    : inner_(inner), timing_(timing),
+    : inner_(inner), timing_(timing), given_(pairs.begin(), pairs.end()),
       base_(relaxed_pairs(pairs, inner.variable_bounds().own, tolerances)), pairs_(base_),
       allowed_(allowances(pairs, inner.variable_bounds().own, tolerances)),
       overlay_(overlay_of(inner.hessian_pattern(), pairs)), bare_(overlay_.kept.size())
@@ -333,7 +334,8 @@ void Penalized::follow(const Bounds &box) noexcept
 {
     for (std::size_t k = 0; k < pairs_.size(); ++k)
     {
-        pairs_[k] = {.p = followed(base_[k].p, box), .q = followed(base_[k].q, box)};
+        pairs_[k] = {.p = followed(given_[k].p, base_[k].p, box),
+                     .q = followed(given_[k].q, base_[k].q, box)};
     }
 }
 

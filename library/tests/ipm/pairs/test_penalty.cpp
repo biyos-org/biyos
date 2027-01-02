@@ -374,14 +374,33 @@ TEST_F(PenaltyTest, Followed)
 {
     Quadratic inner = problem();
     Problem &penalty = penalized(inner, {kMixed});
-    penalty.follow(
-        {.lower = kMovedLower, .upper = kMovedUpper, .own = inner.variable_bounds().own});
+    for (const Real distance : {0.25, 0.0, 0.125})
+    {
+        SCOPED_TRACE(distance);
+        const std::array lower{kLower - distance, kLower, -kInfinity};
+        const std::array upper{kUpper, kUpper + distance, kInfinity};
+        penalty.follow({.lower = lower, .upper = upper, .own = inner.variable_bounds().own});
+        for (const Point &x : kPoints)
+        {
+            const Real gap = (x[0] - lower[0]) * (upper[1] - x[1]);
+            EXPECT_DOUBLE_EQ(penalty.objective(x), inner.objective(x) + gap);
+            expect_gradient(penalty, x);
+            expect_hessian(penalty, x);
+        }
+    }
+}
+
+TEST_F(PenaltyTest, Inside)
+{
+    Quadratic inner = problem();
+    Problem &penalty = penalized(inner, {kMixed});
+    const std::array lower{kLower + 1.0, kLower, -kInfinity};
+    const std::array upper{kUpper, kUpper - 1.0, kInfinity};
+    penalty.follow({.lower = lower, .upper = upper, .own = inner.variable_bounds().own});
     for (const Point &x : kPoints)
     {
-        const Real gap = (x[0] - kMovedLower[0]) * (kMovedUpper[1] - x[1]);
+        const Real gap = (x[0] - kLower) * (kUpper - x[1]);
         EXPECT_DOUBLE_EQ(penalty.objective(x), inner.objective(x) + gap);
-        expect_gradient(penalty, x);
-        expect_hessian(penalty, x);
     }
 }
 
@@ -394,14 +413,10 @@ TEST_F(PenaltyTest, Kept)
     const Real unmoved = penalty.objective(x);
     const std::vector<Real> none(own.lower.size(), -kInfinity);
     const std::vector<Real> all(own.upper.size(), kInfinity);
-    const std::vector<Bounds> boxes{own, {.lower = none, .upper = all, .own = own.own}};
-    for (const Bounds &box : boxes)
-    {
-        penalty.follow({.lower = kMovedLower, .upper = kMovedUpper, .own = own.own});
-        EXPECT_NE(penalty.objective(x), unmoved);
-        penalty.follow(box);
-        EXPECT_EQ(penalty.objective(x), unmoved);
-    }
+    penalty.follow({.lower = kMovedLower, .upper = kMovedUpper, .own = own.own});
+    EXPECT_NE(penalty.objective(x), unmoved);
+    penalty.follow({.lower = none, .upper = all, .own = own.own});
+    EXPECT_EQ(penalty.objective(x), unmoved);
 }
 
 TEST_F(PenaltyTest, Judged)
