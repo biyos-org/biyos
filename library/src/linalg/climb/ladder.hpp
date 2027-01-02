@@ -37,6 +37,7 @@ class Ladder
         Offset mean(Offset unseen) const noexcept;
     };
 
+    void count(Index sides) noexcept;
     Offset climb() const noexcept;
     Offset stake() const noexcept;
     Offset gain() const noexcept;
@@ -50,6 +51,8 @@ class Ladder
     Recent bad_;
     Recent side_;
     Offset sides_ = 0;
+    Index asked_ = 0;
+    Index gap_ = 0;
     Index idle_ = 0;
     Index streak_ = 0;
     Index overruns_ = 0;

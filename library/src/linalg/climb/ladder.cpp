@@ -10,6 +10,7 @@
 #include <cmath>
 #include <numeric>
 #include <optional>
+#include <utility>
 
 namespace biyos::linalg
 {
@@ -37,17 +38,28 @@ void Ladder::prepare(const symbolic::Load &planned) noexcept
 
 void Ladder::serve(Index sides, Offset solves) noexcept
 {
-    if (sides > 0)
-    {
-        sides_ = (sides + idle_) / (1 + idle_);
-    }
+    count(sides);
     if (weak_ && sides > 0)
     {
         side_.add(solves / sides);
     }
-    idle_ = sides > 0 ? 0 : idle_ + 1;
     const Offset cost = weak_ ? saturated_sum(work_, solves) : strict_.total(sides);
     waste_ = saturated_sum(waste_, saturated_difference(cost, planned_.total(sides)));
+}
+
+void Ladder::count(Index sides) noexcept
+{
+    if (sides > 0)
+    {
+        asked_ = sides;
+        gap_ = std::exchange(idle_, 0);
+    }
+    else
+    {
+        ++idle_;
+    }
+    const Offset idle = (std::max)(gap_, idle_);
+    sides_ = (asked_ + idle) / (1 + idle);
 }
 
 void Ladder::weigh(const symbolic::Load &strict) noexcept

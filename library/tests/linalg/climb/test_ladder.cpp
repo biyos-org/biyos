@@ -187,12 +187,25 @@ TEST(LadderTest, Asked)
         ladder.serve(sides, sides * kSide);
         EXPECT_EQ(ladder.quota().sides, sides);
     }
-    for (const Index sides : {0, 0, 7})
-    {
-        EXPECT_EQ(ladder.quota().sides, 12);
-        ladder.serve(sides, sides * kSide);
-    }
+    ladder.serve(0, 0);
+    EXPECT_EQ(ladder.quota().sides, 6);
+    ladder.serve(0, 0);
+    EXPECT_EQ(ladder.quota().sides, 4);
+    ladder.serve(7, 7 * kSide);
     EXPECT_EQ(ladder.quota().sides, 3);
+    ladder.serve(0, 0);
+    EXPECT_EQ(ladder.quota().sides, 3);
+}
+
+TEST(LadderTest, Idle)
+{
+    Ladder ladder = prepared();
+    ladder.serve(20, 20 * kSide);
+    for (int k = 0; k < 20; ++k)
+    {
+        ladder.serve(0, 0);
+    }
+    EXPECT_EQ(ladder.quota().sides, 1);
 }
 
 TEST(LadderTest, Gain)
