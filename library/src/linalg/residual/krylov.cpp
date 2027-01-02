@@ -4,6 +4,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/residual/inverse.hpp"
+#include "linalg/residual/judge.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/vector/axpy.hpp"
 #include "linalg/vector/norm.hpp"
@@ -22,7 +23,6 @@ namespace
 
 constexpr int kPasses = 2;
 constexpr Index kRestart = 30;
-constexpr Real kEnough = 1.0;
 
 void divide(std::span<Real> values, std::span<const Real> units) noexcept
 {
@@ -52,6 +52,7 @@ void Krylov::reserve(Index size, Index steps)
     rotations_.assign(to_size(columns), {});
     weights_.assign(to_size(columns) + 1, 0.0);
     magnitude_.assign(to_size(size), 0.0);
+    residual_.assign(to_size(size), 0.0);
 }
 
 Index Krylov::width() const noexcept
@@ -66,7 +67,8 @@ Index Krylov::run(const System &system, Index steps, std::span<Real> x, Timing t
     Real rest = begin(system);
     Real rounding = 0.0;
     Index used = 0;
-    while (used < cap && rest > rounding && std::abs(weights_[to_size(used)]) > kEnough)
+    bool accepted = system.judge.accepts(residual_);
+    while (used < cap && rest > rounding && !accepted)
     {
         append(used, rest);
         rounding = expand(system, used, timing);
@@ -77,6 +79,8 @@ Index Krylov::run(const System &system, Index steps, std::span<Real> x, Timing t
             break;
         }
         rotate(used, pivot, rest);
+        advance(used, system.judge.units());
+        accepted = system.judge.accepts(residual_);
         used += 1;
     }
     combine(used, x);
@@ -86,8 +90,9 @@ Index Krylov::run(const System &system, Index steps, std::span<Real> x, Timing t
 Real Krylov::begin(const System &system)
 {
     const std::span<Real> work = work_.column(0);
+    std::ranges::copy(system.residual, residual_.begin());
     std::ranges::copy(system.residual, work.begin());
-    divide(work, system.units);
+    divide(work, system.judge.units());
     weights_.front() = two_norm(work);
     return weights_.front();
 }
@@ -106,13 +111,14 @@ Real Krylov::expand(const System &system, Index step, Timing timing)
 {
     const std::span<Real> work = work_.column(0);
     const std::span<Real> direction = directions_.column(step);
+    const std::span<const Real> units = system.judge.units();
     std::ranges::copy(basis_.column(step), work.begin());
-    multiply(work, system.units);
+    multiply(work, units);
     system.inverse.solve(work_, timing);
     std::ranges::copy(work, direction.begin());
     system.a.apply(direction, {.values = work, .magnitudes = magnitude_});
-    divide(work, system.units);
-    divide(magnitude_, system.units);
+    divide(work, units);
+    divide(magnitude_, units);
     return Tolerances::rounding(two_norm(magnitude_), 0.0, work_.rows());
 }
 
@@ -158,6 +164,18 @@ void Krylov::rotate(Index step, Real pivot, Real rest)
     weight *= rotation.cosine;
     diagonal = pivot;
     rotations_[to_size(step)] = rotation;
+}
+
+void Krylov::advance(Index step, std::span<const Real> units)
+{
+    const std::span<const Real> work = work_.column(0);
+    const Real sine = rotations_[to_size(step)].sine;
+    const Real kept = sine * sine;
+    const Real length = weights_[to_size(step)] / triangle_.at(step, step);
+    for (std::size_t i = 0; i < residual_.size(); ++i)
+    {
+        residual_[i] = kept * residual_[i] - length * work[i] * units[i];
+    }
 }
 
 void Krylov::combine(Index steps, std::span<Real> x)

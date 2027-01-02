@@ -438,6 +438,7 @@ biyos_add_test(test_linalg
     linalg/refine/test_settle.cpp
     linalg/residual/test_backward.cpp
     linalg/residual/test_judge.cpp
+    linalg/residual/test_krylov.cpp
     linalg/residual/test_residual.cpp
     linalg/residual/test_symmetric.cpp
     linalg/symbolic/columns/test_adjacency.cpp
