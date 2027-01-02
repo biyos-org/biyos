@@ -87,6 +87,7 @@ struct Resumed
 {
     Index last = 0;
     bool exited = false;
+    bool descended = false;
     TerminationStatus status = TerminationStatus::NotSolved;
     Claim claim = Claim::None;
 };
@@ -281,6 +282,7 @@ class Engine
     Length row_length_;
     bool affine_;
     bool exited_ = false;
+    bool descended_ = false;
     bool pursuing_ = false;
     bool definite_ = false;
     bool unsettled_ = false;

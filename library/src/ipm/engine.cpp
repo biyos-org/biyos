@@ -211,11 +211,20 @@ Resumed Engine::resume(const Iterate &from, Real mu, Span span, Exit &exit)
     trouble_ = false;
     exit_ = &exit;
     exited_ = false;
+    if (!descended_)
+    {
+        saddle_.clear();
+    }
     iteration_ = span.first;
     last_ = span.last;
     search(opened());
+    descended_ = suspect() && !exit.refutes(iterate_) && descended();
     exit_ = nullptr;
-    return {.last = iteration_, .exited = exited_, .status = status(), .claim = claim()};
+    return {.last = iteration_,
+            .exited = exited_,
+            .descended = descended_,
+            .status = status(),
+            .claim = claim()};
 }
 
 const Iterate &Engine::iterate() const noexcept
@@ -1209,10 +1218,10 @@ bool Engine::restored(std::string_view text)
     rest_.clear();
     debug(timing_.stream, "restoration starts");
     const Entry entry{.point = iterate_, .residual = residuals_.primal, .mu = progress_.mu};
-    const Target target{.line = line_,
-                        .goal = {.globalization = *roles_.globalization,
-                                 .theta = corner.theta,
-                                 .mu = progress_.mu}};
+    const Target target{
+        .line = line_,
+        .goal = {.globalization = *roles_.globalization, .theta = corner.theta, .mu = progress_.mu},
+        .referee = referee_};
     const Span span{.first = iteration_, .last = last()};
     const Resumed resumed = recovery_->run(entry, span, target);
     debug(timing_.stream, "restoration ends");

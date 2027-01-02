@@ -31,13 +31,14 @@ struct Target
 {
     Line &line;
     Goal goal;
+    Exit *referee = nullptr;
 };
 
 struct Inner
 {
     Problem &problem;
     Restoration &brick;
-    const Form &outer;
+    Form &outer;
 };
 
 bool reached(const Measures &measures, const Goal &goal);
@@ -57,13 +58,16 @@ class Recovery
     void multipliers(Iterate &outer);
 
   private:
+    Real again(Real mu);
+
     Restoration &brick_;
-    const Form &outer_;
+    Form &outer_;
     Form form_;
     Engine engine_;
     Iterate start_;
-    std::vector<Real> x_;
-    std::vector<Real> s_;
+    Iterate reached_;
+    std::vector<Real> rows_;
+    std::vector<Real> residual_;
     Timing timing_;
 };
 

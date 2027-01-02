@@ -40,6 +40,7 @@ using biyos::Session;
 using biyos::TerminationStatus;
 using biyos::to_size;
 using biyos::Variable;
+using biyos::VariableKind;
 using biyos::solver::Result;
 using biyos::test::continuous;
 using biyos::test::Equilibrium;
@@ -68,6 +69,20 @@ Model wide(Real most)
                   .lower = -1.0,
                   .upper = kInfinity}},
     });
+}
+
+Model missed(const Variable &second)
+{
+    Model model = model_of({
+        .variables = {continuous(-2.0, 2.0), second, continuous(0.0, 1.0)},
+        .objective = weighted({0.0, 0.0, 0.0}),
+        .rows = {{.function = separable(Reals(3), {1.0, 0.0, 0.0}),
+                  .lower = 1.0,
+                  .upper = kInfinity},
+                 {.function = weighted({0.0, 1.0, 1.0}), .lower = 3.0, .upper = kInfinity}},
+    });
+    model.set_starts(Family::Variable, std::array<Index, 1>{0}, std::array<Real, 1>{0.0});
+    return model;
 }
 
 Model shared()
@@ -165,6 +180,20 @@ TEST_F(SaddleTest, Proved)
         SCOPED_TRACE(most);
         const Result result = solve(wide(most));
         EXPECT_EQ(result.termination, TerminationStatus::Optimal);
+        EXPECT_EQ(result.claim, Claim::Global);
+        EXPECT_EQ(left, 0);
+    }
+}
+
+TEST_F(SaddleTest, Refuted)
+{
+    env.options().set_bool(Option::Presolve, false);
+    env.options().set_bool(Option::PropTighten, false);
+    const Variable binary{.kind = VariableKind::Binary, .lower = 0.0, .upper = 1.0};
+    for (const Variable &second : {continuous(0.0, 1.0), binary})
+    {
+        const Result result = solve(missed(second));
+        EXPECT_EQ(result.termination, TerminationStatus::Infeasible);
         EXPECT_EQ(result.claim, Claim::Global);
         EXPECT_EQ(left, 0);
     }

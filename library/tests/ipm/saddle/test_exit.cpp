@@ -4,13 +4,16 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
 #include "hills.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/outcome.hpp"
+#include "ipm/restore/restore.hpp"
 #include "journal.hpp"
 #include "quadratic.hpp"
 #include "solving.hpp"
@@ -31,6 +34,7 @@ namespace
 {
 
 using biyos::Claim;
+using biyos::Deadline;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
@@ -41,18 +45,25 @@ using biyos::Option;
 using biyos::Real;
 using biyos::Stopping;
 using biyos::TerminationStatus;
+using biyos::ipm::Blocks;
 using biyos::ipm::Correction;
+using biyos::ipm::Engine;
 using biyos::ipm::Exit;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
 using biyos::ipm::Iterate;
 using biyos::ipm::Outcome;
+using biyos::ipm::Restoration;
+using biyos::ipm::Resumed;
+using biyos::ipm::roles_of;
 using biyos::ipm::Ruling;
 using biyos::stopping::Misses;
+using biyos::stopping::slots_of;
 using biyos::test::Bound;
 using biyos::test::Breaking;
 using biyos::test::capped_hill;
 using biyos::test::Climbing;
+using biyos::test::Diary;
 using biyos::test::free_hill;
 using biyos::test::high_ledge;
 using biyos::test::hill;
@@ -203,6 +214,55 @@ class Reciting final : public Exit
     std::size_t asked_ = 0;
 };
 
+class Waiting final : public Exit
+{
+  public:
+    explicit Waiting(Index after) : left_(after) {}
+
+    Ruling judge(const Iterate &) override
+    {
+        --left_;
+        return {.accepted = left_ == 0};
+    }
+    Claim appraise(const Outcome &) override { return Claim::None; }
+
+  private:
+    Index left_;
+};
+
+class ResumeTest : public ExitTest
+{
+  protected:
+    void SetUp() override
+    {
+        ExitTest::SetUp();
+        engine = std::make_unique<Engine>(form,
+                                          roles_of(env.registry(), lookup, form, timing),
+                                          env.registry(),
+                                          lookup,
+                                          Stopping::Kkt,
+                                          slots_of(Stopping::Kkt),
+                                          deadline,
+                                          timing);
+    }
+
+    Resumed resume(Real start, Real multiplier = kMu, Index after = 0)
+    {
+        Iterate from(form.counts(), Blocks(form).size());
+        std::ranges::fill(from.x, start);
+        std::ranges::fill(from.w, multiplier);
+        Waiting exit(after);
+        return engine->resume(from, kMu, {.first = 0}, exit);
+    }
+
+    static constexpr Real kMu = 1e-7;
+
+    Quadratic problem = hill();
+    Form form = form_of(problem);
+    Deadline deadline{lookup, env.clock(), env.interrupt()};
+    std::unique_ptr<Engine> engine;
+};
+
 std::string row_of(const Event &event)
 {
     std::string row;
@@ -243,6 +303,7 @@ class Proving final : public Exit
     {
         return outcome.report.claim == Claim::Local ? Claim::Global : Claim::None;
     }
+    bool refutes(const Iterate &) override { return true; }
 };
 
 }
@@ -361,6 +422,15 @@ TEST_F(ExitTest, Outranked)
     const Outcome outcome = solve(problem, {0.0, 1.0}, Stopping::Auto);
     expect_open(outcome, TerminationStatus::NotSolved);
     EXPECT_EQ(outcome.iterate.x[0], 0.0);
+    EXPECT_EQ(left, 1);
+}
+
+TEST_F(ExitTest, Higher)
+{
+    Climbing problem = square<Climbing>(1.0);
+    climb(problem);
+    const Outcome outcome = solve(problem, {0.0});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallyInfeasible);
     EXPECT_EQ(left, 1);
 }
 
@@ -500,6 +570,28 @@ TEST_F(ExitTest, Rows)
     EXPECT_EQ(left, 1);
 }
 
+TEST_F(ExitTest, Restoration)
+{
+    Quadratic problem = square(1.0);
+    const Outcome outcome = solve(problem, {0.0});
+    expect_local(outcome);
+    EXPECT_EQ(outcome.iterations, seen - 1);
+    EXPECT_NEAR(std::abs(outcome.iterate.x[0]), 1.0, kNear);
+    EXPECT_EQ(left, 1);
+}
+
+TEST_F(ExitTest, Restarted)
+{
+    std::string notes;
+    const auto diary = [&notes](const Lookup &) { return std::make_unique<Diary>(notes); };
+    env.registry().add<Restoration>("diary", {}, diary);
+    options.set_string(Option::IpmRestore, "diary");
+    Quadratic problem = square(1.0);
+    solve(problem, {0.0});
+    EXPECT_EQ(left, 1);
+    EXPECT_EQ(notes, "start multipliers multipliers start ");
+}
+
 TEST_F(ExitTest, Dependent)
 {
     int tests = 0;
@@ -540,6 +632,16 @@ TEST_F(ExitTest, Limit)
     expect_local(outcome);
     EXPECT_EQ(outcome.iterate.x[0], 0.0);
     EXPECT_EQ(outcome.iterations, limit);
+    EXPECT_EQ(left, 1);
+}
+
+TEST_F(ExitTest, Stopped)
+{
+    Quadratic problem = square(1.0);
+    solve(problem, {0.0});
+    ASSERT_EQ(left, 1);
+    options.set_int(Option::IterationLimit, Index{reached});
+    solve(problem, {0.0});
     EXPECT_EQ(left, 1);
 }
 
@@ -591,6 +693,15 @@ TEST_F(ExitTest, Proved)
     }
 }
 
+TEST_F(ExitTest, Refuted)
+{
+    Proving referee;
+    Quadratic problem = square(1.0);
+    const Outcome outcome = solve(problem, {0.0}, Stopping::Kkt, &referee);
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(left, 0);
+}
+
 TEST_F(ExitTest, Turned)
 {
     options.set_double(Option::GapRel, 0.0);
@@ -636,6 +747,23 @@ TEST_F(ExitTest, Dropped)
     EXPECT_EQ(opened, 3);
 }
 
+TEST_F(ResumeTest, Again)
+{
+    EXPECT_TRUE(resume(0.0).descended);
+    EXPECT_FALSE(resume(0.5).descended);
+    EXPECT_TRUE(resume(0.0).descended);
+}
+
+TEST_F(ResumeTest, Accepted)
+{
+    const Resumed alone = resume(0.0, 1.0);
+    EXPECT_TRUE(alone.descended);
+    EXPECT_FALSE(resume(0.5).descended);
+    const Resumed accepted = resume(0.0, 1.0, alone.last);
+    EXPECT_TRUE(accepted.exited);
+    EXPECT_FALSE(accepted.descended);
+}
+
 TEST_F(MemoryTest, Stayed)
 {
     Quadratic problem = steep_hill(0.0, kFree);
@@ -656,10 +784,12 @@ TEST_F(MemoryTest, Left)
 {
     Quadratic bounded = hill();
     Quadratic curved = ridge();
+    Quadratic restored = square(1.0);
     solve(bounded, {0.0});
     solve(curved, {0.0, 0.0});
-    EXPECT_EQ(left, 2);
-    EXPECT_GE(notes.questions, 2);
+    solve(restored, {0.0});
+    EXPECT_EQ(left, 3);
+    EXPECT_GE(notes.questions, 3);
     EXPECT_EQ(notes.apart, 0);
 }
 
